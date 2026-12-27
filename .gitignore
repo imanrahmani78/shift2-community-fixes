@@ -1,0 +1,10 @@
+# Built files and backups contain game data. Never commit them.
+work/
+*.bff
+*.toc
+*.dds
+*.bik
+*.sav
+*.exe
+*.dll
+*.log

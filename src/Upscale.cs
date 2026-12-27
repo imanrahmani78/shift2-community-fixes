@@ -1,0 +1,32 @@
+using System; using System.IO; using System.Text; using System.Collections.Generic; using System.Threading.Tasks; using System.Drawing;
+public static class Hd {
+  static double Cub(double x){ x=Math.Abs(x); return x<1?1.5*x*x*x-2.5*x*x+1:x<2?-0.5*x*x*x+2.5*x*x-4*x+2:0; }
+  public static byte[] Up(byte[] s,int w,int h,int f,double sharp){ int W=w*f,H=h*f; var o=new byte[W*H*4];
+    Parallel.For(0,H,Y=>{ for(int X=0;X<W;X++){ double sx=(X+.5)/f-.5, sy=(Y+.5)/f-.5; int ix=(int)Math.Floor(sx), iy=(int)Math.Floor(sy);
+      for(int k=0;k<4;k++){ double v=0; int mn=255,mx=0; for(int j=-1;j<3;j++) for(int i=-1;i<3;i++){ int px=Math.Min(w-1,Math.Max(0,ix+i)), py=Math.Min(h-1,Math.Max(0,iy+j)); int q=s[(py*w+px)*4+k]; v+=q*Cub(sx-ix-i)*Cub(sy-iy-j); if(i>=0&&i<2&&j>=0&&j<2){ if(q<mn)mn=q; if(q>mx)mx=q; } }
+        if(mx-mn>16){ double t=(v-mn)/(mx-mn); t=Math.Min(1,Math.Max(0,(t-.5)*sharp+.5)); v=mn+t*(mx-mn); } o[(Y*W+X)*4+k]=(byte)Math.Min(255,Math.Max(0,Math.Round(v))); } } }); return o; }
+  static byte[] Half(byte[] s,int w,int h){ int W=Math.Max(1,w/2),H=Math.Max(1,h/2); var o=new byte[W*H*4]; for(int y=0;y<H;y++) for(int x=0;x<W;x++) for(int k=0;k<4;k++){ int t=0; for(int j=0;j<2;j++) for(int i=0;i<2;i++) t+=s[(Math.Min(h-1,y*2+j)*w+Math.Min(w-1,x*2+i))*4+k]; o[(y*W+x)*4+k]=(byte)((t+2)/4); } return o; }
+  static int To565(double b,double g,double r){ return C(r,31)<<11|C(g,63)<<5|C(b,31); } static int C(double v,int m){ return Math.Min(m,Math.Max(0,(int)Math.Round(v*m/255))); }
+  static byte[] Dxt(byte[] s,int w,int h,bool dxt1){ int bw=(w+3)/4,bh=(h+3)/4; var o=new byte[bw*bh*16];
+    Parallel.For(0,bh,by=>{ var z=new int[16]; for(int bx=0;bx<bw;bx++){ int p=(by*bw+bx)*16; int amn=255,amx=0,vis=0; for(int n=0;n<16;n++){ z[n]=(Math.Min(h-1,by*4+n/4)*w+Math.Min(w-1,bx*4+n%4))*4; int a=s[z[n]+3]; amn=Math.Min(amn,a); amx=Math.Max(amx,a); if(a>0) vis++; }
+      o[p]=(byte)amx; o[p+1]=(byte)amn; if(amx>amn){ ulong ab=0; for(int n=0;n<16;n++){ int a=s[z[n]+3],best=0,bd=999; for(int c=0;c<8;c++){ int v=c==0?amx:c==1?amn:((8-c)*amx+(c-1)*amn)/7; int d=Math.Abs(v-a); if(d<bd){bd=d;best=c;} } ab|=(ulong)best<<(3*n); } for(int i=0;i<6;i++) o[p+2+i]=(byte)(ab>>(8*i)); }
+      double[] m=new double[3]; int cnt=0; for(int n=0;n<16;n++) if(vis==0||s[z[n]+3]>0){ cnt++; for(int k=0;k<3;k++) m[k]+=s[z[n]+k]; } for(int k=0;k<3;k++) m[k]/=cnt;
+      double[,] cv=new double[3,3]; for(int n=0;n<16;n++) if(vis==0||s[z[n]+3]>0) for(int a=0;a<3;a++) for(int b=0;b<3;b++) cv[a,b]+=(s[z[n]+a]-m[a])*(s[z[n]+b]-m[b]);
+      double[] v3={1,1.1,0.9}; for(int it=0;it<8;it++){ var t=new double[3]; for(int a=0;a<3;a++) for(int b=0;b<3;b++) t[a]+=cv[a,b]*v3[b]; double l=Math.Sqrt(t[0]*t[0]+t[1]*t[1]+t[2]*t[2]); if(l<1e-6) break; for(int a=0;a<3;a++) v3[a]=t[a]/l; }
+      double nl=Math.Sqrt(v3[0]*v3[0]+v3[1]*v3[1]+v3[2]*v3[2]); for(int a=0;a<3;a++) v3[a]/=nl; double lo=0,hi=0; for(int n=0;n<16;n++) if(vis==0||s[z[n]+3]>0){ double d=0; for(int k=0;k<3;k++) d+=(s[z[n]+k]-m[k])*v3[k]; lo=Math.Min(lo,d); hi=Math.Max(hi,d); }
+      int c0=To565(m[0]+hi*v3[0],m[1]+hi*v3[1],m[2]+hi*v3[2]), c1=To565(m[0]+lo*v3[0],m[1]+lo*v3[1],m[2]+lo*v3[2]); if(c0<c1){ int t=c0;c0=c1;c1=t; }
+      var e=new int[4,3]; int[] cs={c0,c1}; for(int i=0;i<2;i++){ e[i,0]=(cs[i]&31)*255/31; e[i,1]=((cs[i]>>5)&63)*255/63; e[i,2]=(cs[i]>>11)*255/31; } for(int k=0;k<3;k++){ e[2,k]=(2*e[0,k]+e[1,k])/3; e[3,k]=(e[0,k]+2*e[1,k])/3; }
+      uint bits=0; if(c0!=c1) for(int n=0;n<16;n++){ int best=0,bd=int.MaxValue; for(int q=0;q<4;q++){ int d=0; for(int k=0;k<3;k++){ int t=e[q,k]-s[z[n]+k]; d+=t*t; } if(d<bd){bd=d;best=q;} } bits|=(uint)best<<(2*n); }
+      o[p+8]=(byte)c0;o[p+9]=(byte)(c0>>8);o[p+10]=(byte)c1;o[p+11]=(byte)(c1>>8); for(int i=0;i<4;i++) o[p+12+i]=(byte)(bits>>(8*i)); } }); if(!dxt1) return o; var half=new byte[bw*bh*8]; for(int i=0;i<bw*bh;i++) Array.Copy(o,i*16+8,half,i*8,8); return half; }
+  static void I(byte[] h,int o,int v){ Array.Copy(BitConverter.GetBytes(v),0,h,o,4); }
+  public static byte[] Make(byte[] dds,int f,double sharp){ int w,h; var s=Dds.Dec(dds,out w,out h); bool opaque=dds[84]==68&&dds[87]==49; for(int i=3;i<s.Length&&opaque;i+=4) opaque=s[i]==255; return Save(Up(s,w,h,f,sharp),w*f,h*f,BitConverter.ToInt32(dds,28)>1,opaque); }
+  // Saves as DXT5, or as DXT1 (half the size) for pictures without transparency
+  public static byte[] Save(byte[] p,int w,int h,bool mips,bool dxt1){ var ms=new MemoryStream(); int n=0,W=w,H=h,size=0; while(true){ var e=Dxt(p,W,H,dxt1); if(n==0) size=e.Length; ms.Write(e,0,e.Length); n++; if(!mips||(W==1&&H==1)) break; p=Half(p,W,H); W=Math.Max(1,W/2); H=Math.Max(1,H/2); }
+    var hd=new byte[128]; hd[0]=68;hd[1]=68;hd[2]=83;hd[3]=32; I(hd,4,124); I(hd,8,mips?0xA1007:0x81007); I(hd,12,h); I(hd,16,w); I(hd,20,size); I(hd,28,mips?n:0); I(hd,76,32); I(hd,80,4); hd[84]=68;hd[85]=88;hd[86]=84;hd[87]=(byte)(dxt1?49:53); I(hd,108,mips?0x401008:0x1000);
+    var b=ms.ToArray(); var o=new byte[128+b.Length]; Array.Copy(hd,o,128); Array.Copy(b,0,o,128,b.Length); return o; }
+  // Rebuild a pack with some entries replaced by stored (uncompressed) data. Everything else is copied byte for byte.
+  public static byte[] Rebuild(byte[] d,Dictionary<int,byte[]> rep){ var es=Bff.List(d); int first=(int)es[0].Off; var ms=new MemoryStream(); ms.Write(d,0,first); var toc=new byte[first]; Array.Copy(d,toc,first);
+    foreach(var e in es){ while(ms.Position%2048!=0) ms.WriteByte(0); long off=ms.Position; Array.Copy(BitConverter.GetBytes(off),0,toc,e.TocPos+8,8); byte[] r; if(rep.TryGetValue(e.Index,out r)){ ms.Write(r,0,r.Length); I(toc,e.TocPos+16,r.Length); I(toc,e.TocPos+20,r.Length); toc[e.TocPos+32]=0; Array.Copy(BitConverter.GetBytes(~Bff.Crc(r,0,r.Length)),0,toc,e.TocPos+34,4); } else ms.Write(d,(int)e.Off,e.C); }
+    var o=ms.ToArray(); Array.Copy(toc,o,first); return o; }
+  public static string Check(byte[] a,byte[] b,Dictionary<int,byte[]> rep){ var x=Bff.List(a); var y=Bff.List(b); int same=0,neu=0,bad=0; for(int i=0;i<x.Count;i++){ var e=y[i]; if(e.Name!=x[i].Name||~Bff.Crc(b,(int)e.Off,e.C)!=e.Crc||e.Off%2048!=0) { bad++; continue; } byte[] r; var g=Bff.Get(b,e); if(rep.TryGetValue(i,out r)){ if(Convert.ToBase64String(r)==Convert.ToBase64String(g)) neu++; else bad++; } else { var q=Bff.Get(a,x[i]); if(Bff.Crc(q,0,q.Length)==Bff.Crc(g,0,g.Length)) same++; else bad++; } } return "unchanged "+same+", replaced "+neu+", bad "+bad; }
+}

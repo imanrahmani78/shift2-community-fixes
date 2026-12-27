@@ -1,0 +1,54 @@
+# Self-contained checks. Uses made-up data only, no game files needed.
+$ErrorActionPreference = 'Stop'
+$root = Split-Path $PSScriptRoot
+Add-Type -ReferencedAssemblies System.Drawing -Path "$root\src\Bff.cs", "$root\src\Upscale.cs", "$root\src\Match.cs"
+$script:bad = 0
+function Assert($name, $ok) { if ($ok) { "PASS $name" } else { "FAIL $name"; $script:bad++ } }
+function Put([byte[]]$b, [int]$at, [byte[]]$v) { [Array]::Copy($v, 0, $b, $at, $v.Length) }
+
+# A small uncompressed 8x8 RGBA image: left half white, right half black, fully opaque
+$dds = New-Object byte[] (128 + 256)
+Put $dds 0 ([Text.Encoding]::ASCII.GetBytes('DDS '))
+foreach ($p in @(4,124),@(12,8),@(16,8),@(76,32),@(80,0x41),@(88,32),@(92,0xFF0000)) { Put $dds $p[0] ([BitConverter]::GetBytes([int]$p[1])) }
+for ($i = 0; $i -lt 64; $i++) { $v = if ($i % 8 -lt 4) { 255 } else { 0 }; Put $dds (128 + 4 * $i) ([byte[]]($v, $v, $v, 255)) }
+
+$big = [Hd]::Make($dds, 4, 1.8)
+Assert 'enlarged to 32x32 DXT5' ([Dds]::Info($big) -eq '32x32 DXT5 mips 0')
+$w = 0; $h = 0; $px = [Dds]::Dec($big, [ref]$w, [ref]$h)
+Assert 'colours and opacity kept' ($px[0] -gt 245 -and $px[31 * 4] -lt 10 -and $px[3] -eq 255)
+Assert 'CRC-32 standard value' ([Bff]::Crc([Text.Encoding]::ASCII.GetBytes('123456789'), 0, 9) -eq 3421780262)
+
+# A picture cut from a larger one must be found again at the right place
+$W0 = 320; $H0 = 180; $raw = New-Object byte[] ($W0 * $H0 * 4)
+for ($y = 0; $y -lt $H0; $y++) { for ($x = 0; $x -lt $W0; $x++) { $v = [byte](128 + 60 * [Math]::Sin($x / 17) + 55 * [Math]::Cos($y / 11 + $x / 40)); $z = ($y * $W0 + $x) * 4; $raw[$z] = $v; $raw[$z + 1] = $v; $raw[$z + 2] = $v; $raw[$z + 3] = 255 } }
+$large = [Hd]::Save($raw, $W0, $H0, $false, $true); Assert 'opaque pictures saved as DXT1' ([Dds]::Info($large) -eq '320x180 DXT1 mips 0')
+$cut = [Larger]::Cut($large, 60, 20, 120, 140, 60, 70, $true); $q = [Larger]::Find($cut, $large)
+Assert 'crop is found' ($q[4] -gt 0.97 -and [Math]::Abs($q[0] - 60) -le 3 -and [Math]::Abs($q[1] - 20) -le 3)
+
+# A made-up pack with two stored files
+$n = 2; $toc = 42 * $n; $nb = 0x438 + $toc; $first = 4096
+$names = 'gui\a.dds', 'gui\b.txt'; $data = $dds, [Text.Encoding]::ASCII.GetBytes('hello')
+$pack = New-Object byte[] ($first + 2048 + 5)
+Put $pack 0 ([Text.Encoding]::ASCII.GetBytes(' KAP')); Put $pack 8 ([BitConverter]::GetBytes($n))
+Put $pack 0x118 ([BitConverter]::GetBytes($toc)); Put $pack 0x120 ([BitConverter]::GetBytes(0x308 + 64))
+$at = 0
+for ($i = 0; $i -lt $n; $i++) {
+    $o = 0x130 + 42 * $i; $off = $first + 2048 * $i
+    Put $pack ($o + 8) ([BitConverter]::GetBytes([long]$off)); Put $pack ($o + 16) ([BitConverter]::GetBytes($data[$i].Length)); Put $pack ($o + 20) ([BitConverter]::GetBytes($data[$i].Length))
+    Put $pack ($o + 34) ([BitConverter]::GetBytes([uint32](4294967295 - [Bff]::Crc($data[$i], 0, $data[$i].Length))))
+    Put $pack ($o + 38) ([Text.Encoding]::ASCII.GetBytes($names[$i].Substring($names[$i].Length - 3)))
+    Put $pack $off $data[$i]
+    Put $pack ($nb + 16 * $i) ([BitConverter]::GetBytes([long]$at)); $s = $nb + 16 * $n + $at
+    $pack[$s] = $names[$i].Length; Put $pack ($s + 1) ([Text.Encoding]::ASCII.GetBytes($names[$i])); $at += 1 + $names[$i].Length
+}
+$es = [Bff]::List($pack)
+Assert 'names read' ((@($es | ForEach-Object Name) -join ',') -eq 'gui\a.dds,gui\b.txt')
+$rep = New-Object 'Collections.Generic.Dictionary[int,byte[]]'; $rep.Add(0, $big)
+$out = [Hd]::Rebuild($pack, $rep)
+Assert 'rebuilt pack is consistent' ([Hd]::Check($pack, $out, $rep) -eq 'unchanged 1, replaced 1, bad 0')
+$out[[int][Bff]::List($out)[1].Off] = 0
+Assert 'damage is detected' ([Hd]::Check($pack, $out, $rep) -match 'bad 1$')
+
+$cfg = Import-PowerShellDataFile "$root\fixes.psd1"
+Assert 'settings file loads' ($cfg.Textures.Count -eq 4 -and $cfg.Smoke.Files.Count -eq 6 -and $cfg.Controller.Count -eq 6)
+if ($script:bad) { "$($script:bad) failed"; exit 1 } else { 'All passed'; exit 0 }
