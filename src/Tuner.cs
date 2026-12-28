@@ -77,9 +77,19 @@ public class TunerForm : Form {
     win.AutoSize=true; win.FlatStyle=FlatStyle.Flat; win.Click+=delegate{ ToggleBorderless(); }; note.AutoSize=true; note.Anchor=AnchorStyles.Left; note.ForeColor=Color.Silver; t.Controls.Add(win,0,N+3); t.Controls.Add(note,1,N+3); t.SetColumnSpan(note,2); note.Text="Shows this window over the game"; Controls.Add(t);
     try{ if(File.Exists(save)){ var p=File.ReadAllText(save).Split(','); for(int i=0;i<N && i<p.Length;i++) val[i]=Math.Max(Min[i],Math.Min(Max[i],int.Parse(p[i]))); preset=Array.FindIndex(PresetValues,delegate(int[] q){ for(int i=0;i<4;i++) if(q[i]!=val[i]) return false; return true; }); } }catch{ Array.Copy(Default,val,N); preset=0; }
     Show2(); timer.Interval=1000; timer.Tick+=delegate{ Tick(); }; }
-  protected override void OnShown(EventArgs e){ base.OnShown(e); string bad=""; for(int i=0;i<5;i++) if(!RegisterHotKey(Handle,i+1,i==1||i==2?0u:0x4000u,(uint)(0x75+i))) bad+=" F"+(6+i); if(bad!="") Text+=" (keys in use elsewhere:"+bad+")"; timer.Start(); if(follow) BeginInvoke((MethodInvoker)Hide); }
-  protected override void OnFormClosed(FormClosedEventArgs e){ timer.Stop(); for(int i=1;i<=5;i++) UnregisterHotKey(Handle,i); if(prompts!=null) prompts.Dispose(); if(tuner!=null && !busy) tuner.Dispose(); base.OnFormClosed(e); }
-  protected override void WndProc(ref Message m){ if(m.Msg==0x312) Key(m.WParam.ToInt32()); base.WndProc(ref m); }
+  protected override void OnShown(EventArgs e){ base.OnShown(e); string bad=""; for(int i=0;i<5;i++) if(!RegisterHotKey(Handle,i+1,i==1||i==2?0u:0x4000u,(uint)(0x75+i))) bad+=" F"+(6+i); if(bad!="") Text+=" (keys in use elsewhere:"+bad+")"; timer.Start(); keyTimer.Interval=30; keyTimer.Tick+=delegate{ ReadKeys(); }; keyTimer.Start(); if(follow) BeginInvoke((MethodInvoker)Hide); }
+  protected override void OnFormClosed(FormClosedEventArgs e){ timer.Stop(); keyTimer.Stop(); for(int i=1;i<=5;i++) UnregisterHotKey(Handle,i); if(prompts!=null) prompts.Dispose(); if(tuner!=null && !busy) tuner.Dispose(); base.OnFormClosed(e); }
+  protected override void WndProc(ref Message m){ if(m.Msg==0x312 && !GameInFront()) Key(m.WParam.ToInt32()); base.WndProc(ref m); }
+  // The game can keep Windows hotkeys from arriving while it is in front, so then the keys are read directly. Otherwise the hotkeys are used.
+  [DllImport("user32")] static extern short GetAsyncKeyState(int k);
+  [DllImport("user32")] static extern IntPtr GetForegroundWindow();
+  [DllImport("user32")] static extern uint GetWindowThreadProcessId(IntPtr h,out uint p);
+  readonly System.Windows.Forms.Timer keyTimer=new System.Windows.Forms.Timer(); readonly KeyRepeat keyState=new KeyRepeat();
+  bool GameInFront(){ if(pid==0) return false; uint f; GetWindowThreadProcessId(GetForegroundWindow(),out f); return f==pid; }
+  void ReadKeys(){ bool front=GameInFront(); for(int id=1;id<=5;id++) if(keyState.Step(id,(GetAsyncKeyState(0x74+id)&0x8000)!=0,Environment.TickCount) && front) Key(id); }
+  public class KeyRepeat { readonly bool[] down=new bool[6]; readonly int[] next=new int[6];
+    // true when a key was just pressed, and again and again while F7 or F8 (2 and 3) is held
+    public bool Step(int id,bool pressed,int now){ if(!pressed){ down[id]=false; return false; } if(!down[id]){ down[id]=true; next[id]=now+450; return true; } if((id==2||id==3) && now-next[id]>=0){ next[id]=now+60; return true; } return false; } }
   public void Key(int id){ if(id==1){ sel=(sel+1)%N; Show2(); } else if(id==2||id==3){ val[sel]=Math.Max(Min[sel],Math.Min(Max[sel],val[sel]+(id==2?-Step[sel]:Step[sel]))); preset=-1; Changed(); } else if(id==4){ Visible=!Visible; if(game!=IntPtr.Zero && pid!=0) Cover(game); if(Visible) Borderless.Raise(Handle); } else if(id==5) SetPreset((preset+1)%Presets.Length); }
   public void SetPreset(int n){ preset=n; Array.Copy(PresetValues[n],val,4); Changed(); }
   public int[] Values { get { return (int[])val.Clone(); } }

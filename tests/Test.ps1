@@ -96,5 +96,6 @@ if ($at -ne [IntPtr]::Zero) {
     Assert 'other pictures are left alone' ($other -eq ($pad -join ';')); $live.Dispose()
 } else { 'SKIP live buttons: test memory not available' }
 $scr = New-Object Drawing.Rectangle 0, 0, 3840, 2160; Assert 'game fills the screen exactly unless the tuner is open' ([TunerForm]::Area($scr, $false) -eq $scr -and [TunerForm]::Area($scr, $true).Height -eq 2161)
+$kr = New-Object TunerForm+KeyRepeat; Assert 'F9 counts once per press, F8 repeats while held' ((@($kr.Step(4, $true, 0), $kr.Step(4, $true, 900), $kr.Step(4, $false, 950), $kr.Step(4, $true, 1000), $kr.Step(3, $true, 0), $kr.Step(3, $true, 100), $kr.Step(3, $true, 500)) -join ',') -eq 'True,False,False,True,True,False,True')
 Assert 'tuner keys do not count as keyboard use' (![LastInput]::Counts(0x78) -and [LastInput]::Counts(13))
 if ($script:bad) { "$($script:bad) failed"; exit 1 } else { 'All passed'; exit 0 }

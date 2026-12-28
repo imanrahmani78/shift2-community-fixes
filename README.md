@@ -116,7 +116,7 @@ shake and field of view, with presets.
 - The first run of `Play.bat` turns on the game's own windowed mode in `graphicsconfig.xml`; the tuner then removes the frame and fills the screen. The first version of that file is kept in `work`.
 - To go back to fullscreen, close the game, open `Tuner.bat` and click **Borderless: on**.
 - `Tuner.bat` opens only the tuner, for a game that is already running.
-- **Keyboard or Xbox buttons (new, still being tested in the game):** while the tuner runs, the menus show keyboard keys after you use the keyboard or mouse, and Xbox buttons after you use the pad. Without the tuner they always show Xbox buttons. The Autolog button has no key icon yet.
+- **Keyboard or Xbox buttons:** while the tuner runs, the menus show keyboard keys after you use the keyboard or mouse, and Xbox buttons after you use the pad. Without the tuner they always show Xbox buttons. The Autolog button has no key icon yet.
 - These settings can't be rows in the game's own menus: each row calls a function inside the EXE, and there is none for the camera.
 
 Camera tuning was confirmed in the game with the EA edition. Borderless works in the game too.
