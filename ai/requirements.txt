@@ -1,0 +1,6 @@
+# Versions this project was tested with (Windows, processor only)
+torch==2.16.0
+torchvision==0.29.2
+spandrel==0.4.2
+pillow==13.0.0
+numpy==2.5.5

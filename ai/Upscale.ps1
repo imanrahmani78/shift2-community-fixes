@@ -4,13 +4,14 @@ Optional: enlarge the gauges, HUD and menu pictures with an AI upscaler (Real-ES
   .\ai\Upscale.ps1            enlarges the pictures from YOUR copy of the game. Then run Install.bat as usual.
 Delete work\ai\up and install again to go back to the built-in filter. Run this before installing, or keep the work folder so it can read the originals.
 #>
-param([string]$Game = 'C:\Program Files (x86)\Electronic Arts\SHIFT 2 UNLEASHED', [string[]]$Part = @('hud','menus','menuart'), [int]$Jobs = 2, [switch]$Setup)
-$ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'
+param([string]$Game, [string[]]$Part = @('hud','menus','menuart'), [int]$Jobs = 2, [switch]$Setup)
+$ErrorActionPreference = 'Stop'; . "$(Split-Path $PSScriptRoot)\src\Find-Game.ps1"; if (!$Game) { $Game = Find-Game }; if (!$Game) { throw 'Shift 2 not found. Add -Game "C:\path\to\the game".' }; $ProgressPreference = 'SilentlyContinue'
 $root = Split-Path $PSScriptRoot; $ai = "$root\work\ai"; $py = "$ai\venv\Scripts\python.exe"; $model = "$ai\models\realesr-general-x4v3.pth"
+. "$root\src\Find-Python.ps1"
 if ($Setup) {
     [void](New-Item -ItemType Directory -Force "$ai\models")
-    if (!(Test-Path -LiteralPath $py)) { & python -m venv "$ai\venv"; if ($LASTEXITCODE) { throw 'Python not found or too old' } }
-    & $py -m pip install --only-binary=:all: --index-url https://pypi.org/simple torch torchvision spandrel pillow numpy; if ($LASTEXITCODE) { throw 'Installing the Python packages failed' }
+    if (!(Test-Path -LiteralPath $py)) { $base = Find-Python; if (!$base) { throw 'Python 3.12 or newer (64-bit) not found. Run Setup.bat, or install it from python.org.' }; & $base -m venv "$ai\venv"; if ($LASTEXITCODE) { throw 'Creating the Python environment failed' } }
+    & $py -m pip install --only-binary=:all: --index-url https://pypi.org/simple -r "$PSScriptRoot\requirements.txt"; if ($LASTEXITCODE) { throw 'Installing the Python packages failed' }
     if (!(Test-Path -LiteralPath $model)) { Invoke-WebRequest 'https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesr-general-x4v3.pth' -OutFile $model -UseBasicParsing }
     if ((Get-FileHash -LiteralPath $model).Hash -ne '8DC7EDB9AC80CCDC30C3A5DCA6616509367F05FBC184AD95B731F05BECE96292') { Remove-Item -LiteralPath $model; throw 'The model file is not the expected one' }
     'Ready. Now run .\ai\Upscale.ps1'; return

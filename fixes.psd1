@@ -1,4 +1,4 @@
-﻿@{
+@{
     # 'file inside the pack' = scale, edge sharpness (1.0 = soft, 1.8 = crisp icons)
     #   or 'buttons', scale   or 'text', edge steepness   or 'widths', width of the font picture
     Textures = @{
@@ -30,7 +30,7 @@
         } }
         # New Xbox buttons and sharper text in the remaining packs. MenuTextures, IGPHASEHUD and GUILOADINGTEXTURES hold copies too, see above and below.
         prompts = @{
-            'BOOTFLOW.bff' = @{ 'cameras\cameraconfig.xml' = 'settings', 0; 'gui\consolebuttons000.dds' = 'bootbuttons', 2; 'gui\font_block_gothic_16_distance.dds' = 'text', 1.5; 'gui\font_block_gothic_16_distance.bfont' = 'widths', 1024 }
+            'BOOTFLOW.bff' = @{ 'cameras\cameraconfig.xml' = 'settings', 0; 'gui\consolebuttons000.dds' = 'buttons', 2; 'gui\font_block_gothic_16_distance.dds' = 'text', 1.5; 'gui\font_block_gothic_16_distance.bfont' = 'widths', 1024 }
             'MenuSetup.bff' = @{ 'gui\font_block_gothic_16_distance.bfont' = 'widths', 1024; 'gui\font_block_gothic_39_distance.bfont' = 'widths', 1024 }
         }
         # Less blur, better reflections and mirrors. This pack also holds the in-race buttons and text.
@@ -61,6 +61,12 @@
             'effects\particles\textures\skidtarmac.dds' = 4, 1.2
             'effects\particles\textures\sparks.dds' = 4, 1.4
         } }
+        # Extra options, not installed by default. Each has its own backup in work\options, taken from what is installed at that moment.
+        colour = @{
+            'BOOTPERSISTENT.bff' = @{ 'render\postprocessingfilters.xml' = 'colour', 0 }; 'BOOTSPLASH.bff' = @{ 'render\postprocessingfilters.xml' = 'colour', 0 }
+            'IGPHASETEMP.bff' = @{ 'render\postprocessingfilters.xml' = 'colour', 0 } }
+        sound = @{ 'BOOTFLOW.bff' = @{ 'audio\gameaudiosettings.xml' = 'settings', 0; 'audio\carsoundconfig.xml' = 'settings', 0 } }
+        rivals = @{ 'BOOTPSA.bff' = @{ 'properties\adaptiveai.xml' = 'settings', 0 } }
     }
     # Small pictures that the game also ships in a larger version. 
     # Score: use it only if the small one is found inside it. Whole: same artwork, use all of it. Otherwise the '*' scale applies.
@@ -78,13 +84,32 @@
         '6,0' = 'Left Stick Click|FFFFFF|0.68'; '4,1' = 'Right Stick Click|FFFFFF|0.68'
         '7,0' = 'Left Stick Left-Right|FFFFFF|0.736'; '8,0' = 'Left Stick Up-Down|FFFFFF|0.736'; '3,1' = 'Right Stick Up-Down|FFFFFF|0.736'
     }
-    # The boot screens' sheet also has Xbox buttons in the keyboard slots
+    # The same Xbox buttons in the keyboard slots, which are the ones the PC menus draw
     BootButtons = @{
         '8,2' = 'A|6CC24A|0.64';           '5,2' = 'B|F0483E|0.64';            '1,4' = 'X|3D9BF0|0.64';             '3,4' = 'Y|FFC22E|0.64'
         '0,2' = 'View|FFFFFF|0.64';        '2,4' = 'Menu|FFFFFF|0.64';         '0,3' = 'Left Bumper|FFFFFF|0.64';   '8,3' = 'Right Bumper|FFFFFF|0.64'
         '2,3' = 'Left Trigger|FFFFFF|0.64'; '0,4' = 'Right Trigger|FFFFFF|0.64'; '6,3' = 'Right Stick|FFFFFF|0.68'
         '9,2' = 'Left Stick Click|FFFFFF|0.68'; '7,3' = 'Right Stick Click|FFFFFF|0.68'
     }
+    # The PC menus always draw the keyboard slots. They hold Xbox buttons (above), and the matching keys go in the empty
+    # rows at the bottom. The live tuner points the menus at those rows when the keyboard was used last.
+    # 'slot' = 'cell for the key | icon in assets\keys | colour | size'
+    Keys = @{
+        '1,2' = '0,7|keyboard_arrow_down|FFFFFF|0.72';     '2,2' = '1,7|keyboard_arrow_left|FFFFFF|0.72'; '3,2' = '2,7|keyboard_arrow_right|FFFFFF|0.72'; '4,2' = '3,7|keyboard_arrow_up|FFFFFF|0.72'
+        '5,2' = '4,7|keyboard_backspace_icon|FFFFFF|0.72'; '6,2' = '5,7|keyboard_s|FFFFFF|0.72';          '8,2' = '6,7|keyboard_return|FFFFFF|0.72';      '9,2' = '7,7|keyboard_t|FFFFFF|0.72'
+        '0,3' = '8,7|keyboard_j|FFFFFF|0.72';              '1,3' = '9,7|keyboard_a|FFFFFF|0.72';          '2,3' = '0,8|keyboard_u|FFFFFF|0.72';           '6,3' = '1,8|numpad|FFFFFF|0.72'
+        '7,3' = '2,8|keyboard_g|FFFFFF|0.72';              '8,3' = '3,8|keyboard_k|FFFFFF|0.72';          '9,3' = '4,8|keyboard_d|FFFFFF|0.72';           '0,4' = '5,8|keyboard_i|FFFFFF|0.72'
+        '1,4' = '6,8|keyboard_f|FFFFFF|0.72';              '2,4' = '9,8|keyboard_shift_icon|FFFFFF|0.72'; '3,4' = '7,8|keyboard_r|FFFFFF|0.72';          '4,4' = '8,8|keyboard_w|FFFFFF|0.72'
+    }
+    # The tag the running game (1.02) gives each of those slots, so the live tuner only touches real button pictures
+    KeyTags = @{
+        '1,2' = 'D7A241F5'; '2,2' = 'FAF607D2'; '3,2' = '162465F5'; '4,2' = '8C4A802A'; '5,2' = '85A34635'; '8,2' = 'C9ACD1A5'; '9,2' = 'E43319CE'; '0,3' = 'DE304A32'
+        '2,3' = '29D6521D'; '6,3' = '99FFC173'; '7,3' = '6E5796A8'; '8,3' = 'C37E4050'; '0,4' = '12FF0563'; '1,4' = '236449F7'; '2,4' = 'AF66114E'; '3,4' = '46794805'
+    }
+    Options = 'colour', 'sound', 'rivals'
+    # Picture drawn before the HUD with the game's own 'greyscale + contrast' filter, which it never switches on.
+    # Contrast: 0 = off, 0.82 = strongest the game uses (crushes shadows). Greyscale below 0 makes colours richer, -0.1 = 10%.
+    Colour = @{ Contrast = '0.25'; Greyscale = '-0.10' }
     # Single values: '[<view name> > ]element@attribute' = new value. Original value in the comment.
     # '<name> : property' is for files that list <prop name=... data=...> under a named block.
     Settings = @{
@@ -95,6 +120,21 @@
             'MaxBlur@near_high' = '0.0'           # 1.0
             'HelmetCam@MaxBlurNear' = '0.5'       # 2.0   helmet view, cockpit
             'HelmetCam@MaxBlurFar' = '0.25'       # 1.0   helmet view, beyond the corner
+        }
+        # Clearer engine in the helmet view, rivals easier to hear. The volumes go from 0 to 1; small steps, so nothing distorts.
+        'audio\gameaudiosettings.xml' = @{
+            'GameAudioSettings : HelmetCam_ParamEQ_Gain_dB' = '0'                # -2     the helmet cuts sounds around 6.8 kHz
+            'GameAudioSettings : CarCategory_MaximumVolume' = '0.42'             # 0.378
+            'GameAudioSettings : OpponentCarCategory_MaximumVolume' = '0.46'     # 0.38
+        }
+        'audio\carsoundconfig.xml' = @{ 'CarSoundConfig : MaxAIEngineSounds' = '6' }   # 4   rival engines heard at once
+        # The game moves the rivals' skill up or down depending on your result. 0 = your chosen difficulty stays as it is.
+        'properties\adaptiveai.xml' = @{
+            ' : Change first place 10+s' = '0'    # 6    won by more than 10 seconds
+            ' : Change first place 3-9s' = '0'    # 3
+            ' : Change first place 0-3s' = '0'    # 1
+            ' : Change last place' = '0'          # -5
+            ' : Change mid field place' = '0'     # -2
         }
         'cameras\collisionblur.xml' = @{ 'Blur@maxblur' = '1.0' }   # 4.0
         'render\viewsettings.xml' = @{

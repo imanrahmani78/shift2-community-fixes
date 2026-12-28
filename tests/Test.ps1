@@ -57,24 +57,44 @@ $sheet = New-Object byte[] (512 * 512 * 4); $sd = [Hd]::Save($sheet, 512, 512, $
 $px = [Dds]::Dec($sb, [ref]$w, [ref]$h); Assert 'button drawn in its own cell only' ($w -eq 1024 -and $px[(48 * 1024 + 96 + 48 - 20) * 4 + 3] -gt 200 -and $px[(48 * 1024 + 48) * 4 + 3] -eq 0)
 
 $cfg = Import-PowerShellDataFile "$root\fixes.psd1"
-Assert 'settings file loads' ($cfg.Textures.Count -eq 7 -and $cfg.Smoke.Files.Count -eq 6 -and $cfg.Controller.Count -eq 6)
+Assert 'settings file loads' ($cfg.Textures.Count -eq 10 -and !($cfg.Options | Where-Object { !$cfg.Textures[$_] }) -and $cfg.Smoke.Files.Count -eq 6 -and $cfg.Controller.Count -eq 6)
 # Settings: only the named view changes; car distances are never lowered
 $ast = [Management.Automation.Language.Parser]::ParseFile("$root\Shift2Fix.ps1", [ref]$null, [ref]$null)
-$ast.FindAll({ param($a) $a -is [Management.Automation.Language.FunctionDefinitionAst] -and $a.Name -in 'Edit-Settings','Edit-CarDetail','Edit-HudSize' }, $true) | ForEach-Object { . ([scriptblock]::Create($_.Extent.Text)) }
+$ast.FindAll({ param($a) $a -is [Management.Automation.Language.FunctionDefinitionAst] -and $a.Name -in 'Edit-Settings','Edit-CarDetail','Edit-HudSize','Edit-Colour','Get-ButtonMap' }, $true) | ForEach-Object { . ([scriptblock]::Create($_.Extent.Text)) }
 $inv = [Globalization.CultureInfo]::InvariantCulture; $fix = $cfg
 Assert 'only the named view changes' ((Edit-Settings '<v><view name="a"><range value="1" /></view><view name="b"><range value="1" /></view></v>' @{ 'b > range@value' = '9' }) -ceq '<v><view name="a"><range value="1" /></view><view name="b"><range value="9" /></view></v>')
 Assert 'only the named block changes' ((Edit-Settings '<d><prop name="Name" data="A" /><prop name="S" data="1" /></data><prop name="Name" data="B" /><prop name="S" data="1" /></data>' @{ 'B : S' = '9' }) -ceq '<d><prop name="Name" data="A" /><prop name="S" data="1" /></data><prop name="Name" data="B" /><prop name="S" data="9" /></data>')
 Assert 'digital displays drawn larger' ((Edit-HudSize '<Object width="5"><GUI file="a" width="256" height="128" replace="B" /></Object>' 3) -ceq '<Object width="5"><GUI file="a" width="768" height="384" replace="B" /></Object>')
+Assert 'setting names with signs and spaces' ((Edit-Settings '<prop name="Name" data="" /><prop name="First 10+s" data="6" /><prop name="First 10" data="1" /></data>' @{ ' : First 10+s' = '0' }) -ceq '<prop name="Name" data="" /><prop name="First 10+s" data="0" /><prop name="First 10" data="1" /></data>')
+$fix = $cfg; $colour = Edit-Colour '<Filters><Defaults default="None" preHUD="None" /><!-- Various Scratch filters --></Filters>'
+Assert 'colour filter is switched on and defined' ($colour -match 'default="None" preHUD="Community"' -and ([xml]$colour).Filters.Filter.name -eq 'Community')
 Assert 'contact list has no repeats' (@($cfg.Contact | Select-Object -Unique).Count -eq 42)
 Assert 'car distances only go up' ((Edit-CarDetail '<ENTRY substring="X" LODA="10.0" LODB="60.0" LODC="500.0" />') -ceq '<ENTRY substring="X" LODA="100.0" LODB="200.0" LODC="500.0" />')
-$icons = @($cfg.Buttons.Values) + @($cfg.BootButtons.Values) | ForEach-Object { "$root\assets\xbox\$(($_ -split '\|')[0]).png" }
+$map = Get-ButtonMap $cfg; $icons = $map.Values | ForEach-Object { "$root\assets\$(($_ -split '\|')[0]).png" }
+Assert 'keyboard icons have their own cells' ($map.Count -eq $cfg.Buttons.Count + $cfg.BootButtons.Count + $cfg.Keys.Count -and !($cfg.Keys.Values | Where-Object { [int]($_ -split '[,|]')[1] -lt 7 }))
 Assert 'every button icon exists' (!($icons | Where-Object { !(Test-Path -LiteralPath $_) }))
 # Tuner: the display switch changes one character and can be put back
-Add-Type -ReferencedAssemblies System.Drawing, System.Windows.Forms -Path "$root\src\Tuner.cs"
+Add-Type -ReferencedAssemblies System.Drawing, System.Windows.Forms -Path "$root\src\Tuner.cs", "$root\src\LiveButtons.cs"
 $tmp = Join-Path ([IO.Path]::GetTempPath()) "shift2fix-test-$PID"; [void](New-Item -ItemType Directory -Force $tmp); $gc = "$tmp\g.xml"; $line = '<prop name="Windowed" type="Fct" /><prop name="Windowed" windowed="0" />'
 [IO.File]::WriteAllText($gc, $line); [Borderless]::Set($gc, "$tmp\b.xml", $true)
 Assert 'borderless switch on' ([Borderless]::IsOn($gc) -and [IO.File]::ReadAllText($gc) -ceq $line.Replace('windowed="0"', 'windowed="1"') -and [IO.File]::ReadAllText("$tmp\b.xml") -ceq $line)
 [Borderless]::Set($gc, "$tmp\b.xml", $false); Assert 'borderless switch off' ([IO.File]::ReadAllText($gc) -ceq $line)
 Remove-Item "$tmp\g.xml", "$tmp\b.xml"; Remove-Item $tmp
 Assert 'presets stay in range' (!(@(foreach ($p in [TunerForm]::PresetValues) { for ($i = 0; $i -lt 4; $i++) { if ($p[$i] -lt [TunerForm]::Min[$i] -or $p[$i] -gt [TunerForm]::Max[$i]) { 1 } } }).Count))
+# Live buttons, on a made-up element in this process: a real one changes and changes back, one with another tag stays as it is
+Add-Type -Namespace T -Name Mem -MemberDefinition '[DllImport("kernel32")] public static extern IntPtr VirtualAlloc(IntPtr a, IntPtr n, uint t, uint p);'
+Assert 'every key has a slot tag that exists' (!($cfg.KeyTags.Keys | Where-Object { !$cfg.Keys[$_] }))
+$at = [T.Mem]::VirtualAlloc([IntPtr]0x2A000000, [IntPtr]65536, 0x3000, 4)
+if ($at -ne [IntPtr]::Zero) {
+    $slots = New-Object 'Collections.Generic.Dictionary[uint32,LiveButtons+Slot]'; [LiveButtons]::Add($slots, 'C9ACD1A5', '8,2', '6,7')
+    $pad = [single[]](0.75, 0.1875, 0.84375, 0.28125)
+    foreach ($o in 256, 512) { $a = [long]$at + $o; [Runtime.InteropServices.Marshal]::WriteInt32([IntPtr]$a, 0xE124C8); [Runtime.InteropServices.Marshal]::WriteInt32([IntPtr]($a + 8), [int]($a - 0x78))
+        [Runtime.InteropServices.Marshal]::Copy($pad, 0, [IntPtr]($a + 16), 4); [Runtime.InteropServices.Marshal]::WriteInt32([IntPtr]($a + 52), $(if ($o -eq 256) { 0xC9ACD1A5 } else { 0x11111111 })) }
+    function Get-Rect($o) { $v = New-Object single[] 4; [Runtime.InteropServices.Marshal]::Copy([IntPtr]([long]$at + $o + 16), $v, 0, 4); $v -join ';' }
+    $live = New-Object LiveButtons $PID, $slots; $n = $live.Scan(); [void]$live.Show($true); $k = Get-Rect 256; $other = Get-Rect 512; [void]$live.Show($false)
+    Assert 'live buttons switch and switch back' ($n -eq 1 -and $k -eq '0.5625;0.65625;0.65625;0.75' -and (Get-Rect 256) -eq ($pad -join ';'))
+    Assert 'other pictures are left alone' ($other -eq ($pad -join ';')); $live.Dispose()
+} else { 'SKIP live buttons: test memory not available' }
+$scr = New-Object Drawing.Rectangle 0, 0, 3840, 2160; Assert 'game fills the screen exactly unless the tuner is open' ([TunerForm]::Area($scr, $false) -eq $scr -and [TunerForm]::Area($scr, $true).Height -eq 2161)
+Assert 'tuner keys do not count as keyboard use' (![LastInput]::Counts(0x78) -and [LastInput]::Counts(13))
 if ($script:bad) { "$($script:bad) failed"; exit 1 } else { 'All passed'; exit 0 }

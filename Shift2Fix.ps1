@@ -1,37 +1,43 @@
-﻿<#
+<#
 Shift 2 Unleashed community fixes. Builds improved files from YOUR copy of the game, then installs them.
-  .\Shift2Fix.ps1 -Action Install                 build and install everything
+  .\Shift2Fix.ps1 -Action Install                 build and install the default parts
   .\Shift2Fix.ps1 -Action Install -Part hud       one part: menus, menuart, prompts, hud, view, cars, contact, effects or controller
-  .\Shift2Fix.ps1 -Action Undo                    put the original files back
+  .\Shift2Fix.ps1 -Action Install -Part colour    an extra option: colour, sound or rivals. One at a time, after the parts above
+  .\Shift2Fix.ps1 -Action Undo -All               put every original file back
+  .\Shift2Fix.ps1 -Action Undo -Part hud          put one part back
   .\Shift2Fix.ps1 -Action Status                  show what is installed
 #>
 param([ValidateSet('Build','Install','Undo','Status')][string]$Action = 'Status',
-      [ValidateSet('menus','menuart','prompts','hud','view','cars','contact','effects','controller')][string[]]$Part = @('menus','menuart','prompts','hud','view','cars','contact','effects','controller'),
-      [string]$Game, [string]$Work = (Join-Path $PSScriptRoot 'work'), [switch]$Elevated)
+      [ValidateSet('menus','menuart','prompts','hud','view','cars','contact','effects','controller','interiors','bodies','liveries','tracks','colour','sound','rivals')][string[]]$Part = @('menus','menuart','prompts','hud','view','cars','contact','effects','controller'),
+      [string]$Game, [string]$Work = (Join-Path $PSScriptRoot 'work'), [switch]$All, [switch]$Elevated)
 $ErrorActionPreference = 'Stop'
 $padRel = 'ControllerDefaults\PC\vehicleset_pc_custom_pad.xml'
 $latin = [Text.Encoding]::GetEncoding(28591); $inv = [Globalization.CultureInfo]::InvariantCulture
 $fix = Import-PowerShellDataFile (Join-Path $PSScriptRoot 'fixes.psd1')
 $fix.Textures.contact = @{}; foreach ($c in $fix.Contact) { $fix.Textures.contact["Vehicles\$c.bff"] = @{ 'vehicles\physics\chassis\*.cdf' = 'contact', 0 } }
-$new = Join-Path $Work 'new'; $old = Join-Path $Work 'originals'; $logFile = Join-Path $Work 'log.txt'
+# Car surfaces enlarged by ai\Upscale3D.ps1. Packs that another part already changes stay in that part, so the two never overwrite each other.
+$fix.Textures.interiors = @{}; $fix.Textures.bodies = @{}; $fix.Textures.liveries = @{}; $fix.Textures.tracks = @{}; $fix.Index.liveries = 'VehicleLiveries.toc'; $list3d = "$PSScriptRoot\work\ai\packs3d.txt"
+if (Test-Path -LiteralPath $list3d) { foreach ($pk in [IO.File]::ReadAllLines($list3d)) {
+    if ($pk -eq 'VEHICLEUPGRADES.bff') { continue }   # left out: it shares an index file with the hud part
+    $home3d = if ($pk -like 'Vehicles\*_Cockpit.bff' -or $pk -notlike 'Vehicles\*') { if ($pk -like 'Tracks\*') { 'tracks' } else { 'interiors' } } elseif ($pk -like '*_Livery*.bff') { 'liveries' } else { 'bodies' }
+    foreach ($o in 'contact','hud','menuart') { if ($fix.Textures[$o][$pk]) { $home3d = $o } }
+    if ($pk -eq 'Dir\CHARACTERS.bff') { $home3d = 'hud' } elseif ($pk -eq 'GUIVINYLS.bff') { $home3d = 'menuart' }   # they share an index file with these parts
+    if (!$fix.Textures[$home3d][$pk]) { $fix.Textures[$home3d][$pk] = @{} }; $fix.Textures[$home3d][$pk]['*3d'] = '3d', 0 } }
+# An extra option goes on top of whatever is installed, so it has its own backup folder
+$option = @($Part | Where-Object { $fix.Options -contains $_ }); if ($option -and $Part.Count -gt 1) { throw 'Use the options colour, sound and rivals one at a time.' }
+$base = if ($option) { Join-Path $Work "options\$option" } else { $Work }
+$new = Join-Path $base 'new'; $old = Join-Path $base 'originals'; $logFile = Join-Path $Work 'log.txt'
 New-Item -ItemType Directory $Work -Force | Out-Null
+# All icons for the button sheet: Xbox buttons in both sets of slots, keyboard keys in the empty rows at the bottom
+function Get-ButtonMap($fix) {
+    $map = @{}; foreach ($k in $fix.Buttons.Keys) { $map[$k] = "xbox\$($fix.Buttons[$k])" }; foreach ($k in $fix.BootButtons.Keys) { $map[$k] = "xbox\$($fix.BootButtons[$k])" }
+    foreach ($v in $fix.Keys.Values) { $cell, $icon = $v -split '\|', 2; if ($map.ContainsKey($cell)) { throw "Button cell $cell is used twice" }; $map[$cell] = "keys\$icon" }; $map
+}
 function Say($m) { Write-Host $m; Add-Content -LiteralPath $logFile -Value "$(Get-Date -Format s) $m" -Encoding UTF8 }
 function Get-Sha($f) { (Get-FileHash -LiteralPath $f).Hash }
 function Write-Bytes($f, [byte[]]$b) { New-Item -ItemType Directory (Split-Path $f) -Force | Out-Null; [IO.File]::WriteAllBytes($f, $b) }
 
-function Find-Game {
-    $roots = @()
-    foreach ($k in 'HKCU:\Software\Valve\Steam','HKLM:\SOFTWARE\WOW6432Node\Valve\Steam') {
-        $p = Get-ItemProperty $k -ErrorAction SilentlyContinue
-        foreach ($s in $p.SteamPath, $p.InstallPath) { if ($s) {
-            $roots += $s; $v = Join-Path $s 'steamapps\libraryfolders.vdf'
-            if (Test-Path -LiteralPath $v) { [regex]::Matches([IO.File]::ReadAllText($v), '"path"\s+"([^"]+)"') | ForEach-Object { $roots += $_.Groups[1].Value -replace '\\\\','\' } } } }
-    }
-    $parents = @($roots | ForEach-Object { "$_\steamapps\common" })
-    foreach ($pf in $env:ProgramFiles, ${env:ProgramFiles(x86)}) { if ($pf) { $parents += "$pf\EA Games", "$pf\Electronic Arts", "$pf\Origin Games" } }
-    foreach ($p in $parents) { if (Test-Path -LiteralPath $p) { foreach ($d in Get-ChildItem -LiteralPath $p -Directory) {
-        if ((Test-Path -LiteralPath "$($d.FullName)\Pakfiles\MenuTextures.bff") -and (Test-Path -LiteralPath "$($d.FullName)\shift2u.exe")) { return $d.FullName } } } }
-}
+. "$PSScriptRoot\src\Find-Game.ps1"
 # Files each part changes. A pack that is indexed in a .toc file changes that file too.
 function Get-Files($p) {
     if ($p -eq 'controller') { return $padRel }
@@ -54,9 +60,9 @@ function Edit-Smoke([string]$t) {
 # Changes single attribute values and leaves the rest of the file as it is
 function Edit-Settings([string]$t, $rules) {
     foreach ($k in $rules.Keys) {
-        if ($k -match '^(\w+) : (\w+)$') {
+        if ($k -match '^(\w*) : ([\w+ -]+)$') {
             $prop = $Matches[2]; $from = $t.IndexOf("<prop name=`"Name`" data=`"$($Matches[1])`""); if ($from -lt 0) { throw "Block not found: $k" }
-            $m = [regex]::Matches($t.Substring($from, $t.IndexOf('</data>', $from) - $from), "<prop name=`"$prop`" data=`"([^`"]*)`""); if ($m.Count -ne 1) { throw "Expected one setting: $k" }
+            $m = [regex]::Matches($t.Substring($from, $t.IndexOf('</data>', $from) - $from), "<prop name=`"$([regex]::Escape($prop))`" data=`"([^`"]*)`""); if ($m.Count -ne 1) { throw "Expected one setting: $k" }
             $g = $m[0].Groups[1]; $t = $t.Remove($from + $g.Index, $g.Length).Insert($from + $g.Index, $rules[$k]); continue }
         if ($k -notmatch '^(?:(\w+) > )?(\w+)@(\w+)$') { throw "Bad setting name: $k" }
         $view, $el, $at = $Matches[1], $Matches[2], $Matches[3]; $from = 0; $to = $t.Length
@@ -64,6 +70,14 @@ function Edit-Settings([string]$t, $rules) {
         $m = [regex]::Matches($t.Substring($from, $to - $from), "<$el\b[^>]*?\s$at=`"([^`"]*)`""); if ($m.Count -ne 1) { throw "Expected one setting: $k" }
         $g = $m[0].Groups[1]; $t = $t.Remove($from + $g.Index, $g.Length).Insert($from + $g.Index, $rules[$k]) }
     $t
+}
+# Adds one filter to the game's own list and switches it on for the picture under the HUD
+function Edit-Colour([string]$t) {
+    $mark = '<!-- Various Scratch filters -->'
+    foreach ($s in 'preHUD="None"', $mark) { if (([regex]::Matches($t, [regex]::Escape($s))).Count -ne 1) { throw "Filter file not as expected: $s" } }
+    $f = '<Filter name="Community" filter1="GREYSCALE" filter2="CONTRAST_INCREASE" filter3="NONE" >', "`t`t<Param type=`"float`" name=`"greyscale_amount`" value=`"$($fix.Colour.Greyscale)`" />",
+        "`t`t<Param type=`"float`" name=`"contrastincrease_value`" value=`"$($fix.Colour.Contrast)`" />", "`t</Filter>", '', "  $mark"
+    $t.Replace('preHUD="None"', 'preHUD="Community"').Replace($mark, ($f -join "`r`n"))
 }
 # Digital displays are drawn into a small picture that is then stretched on screen; this makes that picture larger
 function Edit-HudSize([string]$t, [int]$times) {
@@ -78,6 +92,10 @@ function Edit-CarDetail([string]$t) {
 function Get-AiPicture([byte[]]$dds, [int]$times) {
     $sha = [Security.Cryptography.SHA1]::Create(); $id = ([BitConverter]::ToString($sha.ComputeHash($dds)) -replace '-', '').ToLower(); $sha.Dispose()
     $f = "$PSScriptRoot\work\ai\up\${id}_x$times.png"; if (Test-Path -LiteralPath $f) { $f }
+}
+function Get-AiSurface([byte[]]$dds) {
+    $sha = [Security.Cryptography.SHA1]::Create(); $id = ([BitConverter]::ToString($sha.ComputeHash($dds)) -replace '-', '').ToLower(); $sha.Dispose()
+    $f = "$PSScriptRoot\work\ai\up3d\${id}_x2.png"; if (Test-Path -LiteralPath $f) { $f }
 }
 function Build-Part($p) {
     if ($p -eq 'controller') {
@@ -96,6 +114,7 @@ function Build-Part($p) {
         if ($lg) { $lb = [IO.File]::ReadAllBytes((Get-Source "Pakfiles\$($lg.From)")); foreach ($e in [Bff]::List($lb)) { $big[[IO.Path]::GetFileName($e.Name)] = $e } }
         foreach ($n in $fix.Textures[$p][$pk].Keys) {
             $scale, $sharp = $fix.Textures[$p][$pk][$n]
+            if ($scale -eq '3d') { foreach ($e in $es) { if ($e.Ext -eq 'dds' -and !$rep.ContainsKey($e.Index)) { $x = [Bff]::Get($src, $e); $ai = Get-AiSurface $x; if ($ai) { $rep.Add($e.Index, [Hd]::FromPng($ai, $x, 2)); $smart++ } } }; continue }
             $hit = @($es | Where-Object { if ($n -eq '*') { $_.Ext -eq 'dds' } else { $_.Name -like $n } })
             if (!$hit -or (($n -notmatch '\*' -or $scale -eq 'contact') -and $hit.Count -ne 1)) { throw "$pk does not contain $n. Different game version?" }
             foreach ($e in $hit) {
@@ -103,9 +122,9 @@ function Build-Part($p) {
                 if ($l) { $y = [Bff]::Get($lb, $l); $q = if ($lg.Whole) { 0, 0, [BitConverter]::ToInt32($y, 16), [BitConverter]::ToInt32($y, 12), 1 } else { [Larger]::Find($x, $y) }
                     if ($q[4] -ge $lg.Score) { $made = [Larger]::Cut($y, $q[0], $q[1], $q[2], $q[3], $lg.Width, $lg.Height, ([Dds]::Info($x) -match 'DXT1')); $used++ } }
                 if (!$made) { $made = switch ($scale) {
-                    'buttons' { , [Prompts]::Sheet($x, $sharp, "$PSScriptRoot\assets\xbox", $fix.Buttons) }
-                    'bootbuttons' { , [Prompts]::Sheet($x, $sharp, "$PSScriptRoot\assets\xbox", ($fix.Buttons + $fix.BootButtons)) }
+                    'buttons' { , [Prompts]::Sheet($x, $sharp, "$PSScriptRoot\assets", (Get-ButtonMap $fix)) }
                     'settings'  { $a = $latin.GetString($x); $b = Edit-Settings $a $fix.Settings[$n]; [void][xml]$b.Substring($b.IndexOf('<')); , $latin.GetBytes($b) }
+                    'colour'    { $b = Edit-Colour $latin.GetString($x); [void][xml]$b.Substring($b.IndexOf('<')); , $latin.GetBytes($b) }
                     'contact'   { $a = $latin.GetString($x); $rx = '(?m)^(\s*FeelerFlags=)1(?=\s)'; if ([regex]::Matches($a, $rx).Count -ne 1) { throw "$pk : collision setting not as expected" }; , $latin.GetBytes([regex]::Replace($a, $rx, '${1}0')) }
                     'cardetail' { $a = $latin.GetString($x); $b = Edit-CarDetail $a; if ($a -ceq $b) { throw "No car distances found in $n" }; [void][xml]$b.Substring($b.IndexOf('<')); , $latin.GetBytes($b) }
                     'hudsize'   { $b = Edit-HudSize $latin.GetString($x) $sharp; [void][xml]$b.Substring($b.IndexOf('<')); , $latin.GetBytes($b) }
@@ -148,18 +167,26 @@ try {
             Write-Host ('{0,-11} {1,-60} {2}' -f $p, $f, $st) } }
         return
     }
-    if ($Action -ne 'Build' -and (Get-Process shift2u -ErrorAction SilentlyContinue | Where-Object { !$_.Path -or $_.Path -like "$([Management.Automation.WildcardPattern]::Escape($Game))\*" })) { throw 'Shift 2 is running. Close it first.' }
+    if ($Action -ne 'Build' -and (Get-Process shift2u -ErrorAction SilentlyContinue)) { throw 'Shift 2 is running. Close it first.' }
+    if ($option -and $Action -eq 'Install' -and !$Elevated) {   # a part was installed since: the option's backup is out of date, so set it aside and start from what is there now
+        foreach ($f in Get-Files $option) { if ((Test-Path -LiteralPath "$old\$f") -and (Get-Sha "$Game\$f") -notin (Get-Sha "$old\$f"), $(if (Test-Path -LiteralPath "$new\$f") { Get-Sha "$new\$f" })) { Move-Item -LiteralPath $old "$old-$(Get-Date -Format yyyyMMdd-HHmmss)"; Say "[backup] older $option backup set aside"; break } } }
+    if (!$option -and $Action -eq 'Install') { foreach ($o in $fix.Options) { foreach ($f in @($Part | ForEach-Object { Get-Files $_ })) {
+        if ((Test-Path -LiteralPath "$Work\options\$o\new\$f") -and (Get-Sha "$Game\$f") -eq (Get-Sha "$Work\options\$o\new\$f")) { throw "The '$o' option is installed on top of $f. Undo it first (-Action Undo -Part $o), then install it again afterwards." } } } }
     if ($Action -ne 'Undo' -and !$Elevated) { foreach ($p in $Part) { Build-Part $p } }
     if ($Action -eq 'Build') { return }
     try { $t = "$Game\shift2_write_test.tmp"; [IO.File]::WriteAllText($t, 'x'); Remove-Item -LiteralPath $t }
     catch {
         if ($Elevated) { throw 'Cannot write to the game folder.' }
-        $cmd = "& '$($PSCommandPath -replace "'","''")' -Action $Action -Part $($Part -join ',') -Game '$($Game -replace "'","''")' -Work '$($Work -replace "'","''")' -Elevated; exit `$LASTEXITCODE"
+        $cmd = "& '$($PSCommandPath -replace "'","''")' -Action $Action -Part $($Part -join ',') -Game '$($Game -replace "'","''")' -Work '$($Work -replace "'","''")' $(if ($All) { '-All' }) -Elevated; exit `$LASTEXITCODE"
         $p = Start-Process powershell.exe -Verb RunAs -Wait -PassThru -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-EncodedCommand',([Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($cmd)))
         Write-Host "Finished with code $($p.ExitCode). Log: $logFile"; exit $p.ExitCode
     }
     $files = @($Part | ForEach-Object { Get-Files $_ } | Select-Object -Unique)
-    if ($Action -eq 'Undo') {
+    if ($Action -eq 'Undo' -and $All) {   # every backup there is; the options' backups only where there is no older one
+        foreach ($b in @($old) + @(Get-ChildItem "$Work\options\*\originals" -Directory -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName })) { if (Test-Path -LiteralPath $b) {
+            foreach ($q in Get-ChildItem -LiteralPath $b -Recurse -File) { $f = $q.FullName.Substring($b.Length + 1)
+                if (($b -eq $old -or !(Test-Path -LiteralPath "$old\$f")) -and (Test-Path -LiteralPath "$Game\$f")) { Set-File $q.FullName "$Game\$f"; Say "[undo] $f" } } } }
+    } elseif ($Action -eq 'Undo') {
         foreach ($f in $files) { if (Test-Path -LiteralPath "$old\$f") { Set-File "$old\$f" "$Game\$f"; Say "[undo] $f" } }
     } else {
         foreach ($f in $files) { if (!(Test-Path -LiteralPath "$old\$f")) { New-Item -ItemType Directory (Split-Path "$old\$f") -Force | Out-Null

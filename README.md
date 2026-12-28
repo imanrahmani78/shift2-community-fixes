@@ -40,29 +40,53 @@ still uses the original packs, **not** on an unpacked one, where some of them ma
 | `effects` | Tyre smoke: 1.5x particles, 1.4x emission rate, 1.3x life, 1.25x opacity. Sharper smoke, dust, spark and tarmac skid textures. The cockpit drift smoke settings are unchanged |
 | `controller` | "Custom" gamepad preset: steering dampening off, stick deadzone 32.5% to 10%, higher sensitivity, less steering reduction at speed |
 
-By default, enlarging uses a sharpened bicubic filter. For smoother dials and pictures, use the optional AI step below.
+By default, enlarging uses a sharpened bicubic filter. For smoother dials and pictures, use the AI step below.
 
+AI pictures add these parts:
+
+| Part | Change |
+|---|---|
+| `interiors`, `bodies` | Car interiors, lit dials, body details, drivers, fabrics and vinyls enlarged 2x |
+| `liveries`, `tracks` | Race liveries and trackside surfaces enlarged 2x. Not tested in the game yet |
+
+Extra options, installed one at a time after the rest:
+
+| Option | Change |
+|---|---|
+| `colour` | Slightly deeper shadows and about 10% richer colours, with a filter the game has but never switches on. It is applied before the HUD is drawn |
+| `sound` | No muffling in helmet view, own engine a little louder, rivals clearly louder, 6 rival engines at once instead of 4 |
+| `rivals` | The game no longer changes the rivals' skill depending on your results. Not tested in the game yet |
+
+```powershell
+powershell -ExecutionPolicy Bypass -File Shift2Fix.ps1 -Action Install -Part colour
+```
 ## Optional: AI pictures and real flags
 
-This enlarges the gauges, HUD and menu pictures from your own game with [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN), matched to the original colours.
-It also redraws the country flags from real ones, and puts the game's large track logos on most track badges. It needs Python 3.12 or newer, about 1 GB of disk space and no special graphics card.
+`Setup.bat` does this for you. It enlarges pictures from your own game with [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN), matched to the original colours,
+redraws the country flags from real ones, and puts the game's large track logos on most track badges. It runs on the processor, so no special graphics card is needed.
 
-```powershell
-powershell -ExecutionPolicy Bypass -File ai\Upscale.ps1 -Setup
-```
+The method for each kind of surface was chosen by shrinking the game's own pictures, enlarging them again and comparing them with the originals: AI for liveries, vinyls and
+lit dials; half AI and half sharpened original for interiors, drivers, car parts and trackside objects; a softer mix for grass, tarmac and gravel; the filter for fabrics.
 
-```powershell
-powershell -ExecutionPolicy Bypass -File ai\Upscale.ps1
-```
+To go back to the filter, delete `work\ai\up` and `work\ai\up3d` and install again.
 
-Then run `Install.bat`. The second command took roughly ten minutes on the PC it was made on. To go back to the filter, delete `work\ai\up` and install again.
+## Optional: faster version
 
+`Setup.bat` can also make a copy of the game's program files that uses [DXVK](https://github.com/doitsujin/dxvk) and may use 4 GB of memory instead of 2.
+Start it with `PlayFast.bat`, or run `.\Shortcut.ps1` for a desktop icon that starts the game together with the live tuner. It uses your installed game's data and saves, and the installed program stays as it is.
+It worked on the one PC it was tried on (EA edition, RTX 4070). `.\Fast.ps1 -Remove` deletes it.
 ## Use
 
 1. Download this project, extract it to a normal folder such as Documents, and close the game.
-2. Double-click `Install.bat` and approve the admin prompt.
+2. Double-click `Setup.bat`, choose what you want and approve the admin prompt:
+   - **Basic:** the fixes, a few minutes, no downloads
+   - **HD:** plus AI pictures for menus, HUD and cars. About an hour or more
+   - **Full:** plus tracks and liveries. Several hours
 3. For the controller part, pick another preset in the game's controller menu, then pick **Custom** again.
 
+If Python is missing, Setup offers to install it. It can be run again at any time and continues where it stopped. `Install.bat` installs only the default parts, without questions.
+
+Using an AI agent? Point it to [AGENTS.md](AGENTS.md).
 `Undo.bat` puts everything back. Keep the `work` folder: it holds your original files.
 
 To choose parts or point to the game folder:
@@ -73,7 +97,7 @@ To choose parts or point to the game folder:
 .\Shift2Fix.ps1 -Action Status -Game "D:\Games\SHIFT 2 UNLEASHED"
 ```
 
-Needs Windows PowerShell 5.1, which Windows 10 and 11 include. Nothing else is downloaded or installed, unless you use the optional AI step.
+Needs Windows PowerShell 5.1, which Windows 10 and 11 include. Basic downloads nothing. HD, Full and the faster version download the tools listed in [AGENTS.md](AGENTS.md).
 
 ## Borderless and live tuning
 
@@ -92,9 +116,10 @@ shake and field of view, with presets.
 - The first run of `Play.bat` turns on the game's own windowed mode in `graphicsconfig.xml`; the tuner then removes the frame and fills the screen. The first version of that file is kept in `work`.
 - To go back to fullscreen, close the game, open `Tuner.bat` and click **Borderless: on**.
 - `Tuner.bat` opens only the tuner, for a game that is already running.
+- **Keyboard or Xbox buttons (new, still being tested in the game):** while the tuner runs, the menus show keyboard keys after you use the keyboard or mouse, and Xbox buttons after you use the pad. Without the tuner they always show Xbox buttons. The Autolog button has no key icon yet.
 - These settings can't be rows in the game's own menus: each row calls a function inside the EXE, and there is none for the camera.
 
-Camera tuning was confirmed in the game with the EA edition. Borderless and `Play.bat` have only been tested outside the game so far.
+Camera tuning was confirmed in the game with the EA edition. Borderless works in the game too.
 
 ## Good to know
 
@@ -115,6 +140,7 @@ The pack format is described in [docs/FORMAT.md](docs/FORMAT.md).
 The [Unofficial Community Patch](https://github.com/ermo/s2u_ucp) and its extraction script helped confirm the pack
 format, and its changelog pointed to the collision setting. The code here is a separate implementation, under the [MIT licence](LICENSE).
 
+Keyboard icons are from [Input Prompts](https://kenney-assets.itch.io/input-prompts) by Kenney (CC0).
 Button icons are based on [Xbox Series Button Icons and Controls](https://zacksly.itch.io) by Zacksly, licensed under
 [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). The tool tints and resizes them and adds a dark background.
 
