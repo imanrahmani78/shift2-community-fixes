@@ -6,14 +6,15 @@ Sharper menus and HUD, thicker tyre smoke and more responsive gamepad steering f
 **This project contains no game files.** The tool reads your own installed copy, builds the improved files on your
 PC and keeps a backup of every original. Please don't upload the generated packs: they contain EA's artwork.
 
-> Status: early. The files are built and checked automatically, but in-game testing has only just started.
+> Status: early. The menus, HUD, smoke and menu art have been played briefly on one PC (EA edition, 4K). The `prompts` part has not been tested in the game yet.
 
 ## What it changes
 
 | Part | Change |
 |---|---|
-| `menus` | Icons, button prompts and flags enlarged 4x; upgrade pictures, car pictures and series logos 2x |
-| `menuart` | Track-select pictures and small manufacturer logos rebuilt from larger versions already in the game. Track and big manufacturer logos, posters, badges, car, wheel and mode pictures enlarged 2x to 4x |
+| `menus` | Icons, new button prompts, flags enlarged 4x; upgrade pictures, car pictures and series logos 2x |
+| `menuart` | Track-select pictures and small manufacturer logos rebuilt from larger versions already in the game. Track and big manufacturer logos, badges, car, wheel and mode pictures enlarged 2x to 4x. Posters stay original: enlarged career posters freeze the game while loading |
+| `prompts` | Xbox Series button icons instead of Xbox 360 ones, crisper text edges and corrected letter spacing. `menus`, `menuart` and `hud` hold copies of the same buttons and fonts, so install all four together |
 | `hud` | HUD icons, start lights, telemetry and three gauge sets (generic, Nissan GT-R, VW Scirocco) enlarged 4x |
 | `effects` | Tyre smoke: 1.5x particles, 1.4x emission rate, 1.3x life, 1.25x opacity. Sharper smoke, dust, spark and tarmac skid textures. The cockpit drift smoke settings are unchanged |
 | `controller` | "Custom" gamepad preset: steering dampening off, stick deadzone 32.5% to 10%, higher sensitivity, less steering reduction at speed |
@@ -55,5 +56,8 @@ The pack format is described in [docs/FORMAT.md](docs/FORMAT.md).
 
 The [Unofficial Community Patch](https://github.com/ermo/s2u_ucp) and its extraction script helped confirm the pack
 format. The code here is a separate implementation, under the [MIT licence](LICENSE).
+
+Button icons are based on [Xbox Series Button Icons and Controls](https://zacksly.itch.io) by Zacksly, licensed under
+[CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). The tool tints and resizes them and adds a dark background.
 
 Not affiliated with or endorsed by Electronic Arts or Slightly Mad Studios. Trademarks belong to their owners.

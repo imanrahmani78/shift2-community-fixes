@@ -1,7 +1,7 @@
 # Self-contained checks. Uses made-up data only, no game files needed.
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
-Add-Type -ReferencedAssemblies System.Drawing -Path "$root\src\Bff.cs", "$root\src\Upscale.cs", "$root\src\Match.cs"
+Add-Type -ReferencedAssemblies System.Drawing -Path "$root\src\Bff.cs", "$root\src\Upscale.cs", "$root\src\Match.cs", "$root\src\Prompts.cs"
 $script:bad = 0
 function Assert($name, $ok) { if ($ok) { "PASS $name" } else { "FAIL $name"; $script:bad++ } }
 function Put([byte[]]$b, [int]$at, [byte[]]$v) { [Array]::Copy($v, 0, $b, $at, $v.Length) }
@@ -49,6 +49,15 @@ Assert 'rebuilt pack is consistent' ([Hd]::Check($pack, $out, $rep) -eq 'unchang
 $out[[int][Bff]::List($out)[1].Off] = 0
 Assert 'damage is detected' ([Hd]::Check($pack, $out, $rep) -match 'bad 1$')
 
+# Text: the letter edge stays in place and gets steeper
+$fd = New-Object byte[] (128 + 4); foreach ($p in @(12,2),@(16,2),@(88,8)) { Put $fd $p[0] ([BitConverter]::GetBytes([int]$p[1])) }; Put $fd 128 ([byte[]](0, 107, 127, 147))
+Assert 'text edge steeper, not moved' (([Prompts]::Text($fd, 1.5)[128..131] -join ',') -eq '0,97,127,157')
+# Buttons: right size, replaced cell differs, neighbouring cell does not
+$sheet = New-Object byte[] (512 * 512 * 4); $sd = [Hd]::Save($sheet, 512, 512, $false, $false); $sb = [Prompts]::Sheet($sd, 2, "$root\assets\xbox", @{ '1,0' = 'A|6CC24A|0.8' })
+$px = [Dds]::Dec($sb, [ref]$w, [ref]$h); Assert 'button drawn in its own cell only' ($w -eq 1024 -and $px[(48 * 1024 + 96 + 48 - 20) * 4 + 3] -gt 200 -and $px[(48 * 1024 + 48) * 4 + 3] -eq 0)
+
 $cfg = Import-PowerShellDataFile "$root\fixes.psd1"
-Assert 'settings file loads' ($cfg.Textures.Count -eq 4 -and $cfg.Smoke.Files.Count -eq 6 -and $cfg.Controller.Count -eq 6)
+Assert 'settings file loads' ($cfg.Textures.Count -eq 5 -and $cfg.Smoke.Files.Count -eq 6 -and $cfg.Controller.Count -eq 6)
+$icons = @($cfg.Buttons.Values) + @($cfg.BootButtons.Values) | ForEach-Object { "$root\assets\xbox\$(($_ -split '\|')[0]).png" }
+Assert 'every button icon exists' (!($icons | Where-Object { !(Test-Path -LiteralPath $_) }))
 if ($script:bad) { "$($script:bad) failed"; exit 1 } else { 'All passed'; exit 0 }

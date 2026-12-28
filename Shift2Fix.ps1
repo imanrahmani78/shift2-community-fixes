@@ -1,12 +1,12 @@
 ﻿<#
 Shift 2 Unleashed community fixes. Builds improved files from YOUR copy of the game, then installs them.
   .\Shift2Fix.ps1 -Action Install                 build and install everything
-  .\Shift2Fix.ps1 -Action Install -Part hud       one part: menus, menuart, hud, effects or controller
+  .\Shift2Fix.ps1 -Action Install -Part hud       one part: menus, menuart, prompts, hud, effects or controller
   .\Shift2Fix.ps1 -Action Undo                    put the original files back
   .\Shift2Fix.ps1 -Action Status                  show what is installed
 #>
 param([ValidateSet('Build','Install','Undo','Status')][string]$Action = 'Status',
-      [ValidateSet('menus','menuart','hud','effects','controller')][string[]]$Part = @('menus','menuart','hud','effects','controller'),
+      [ValidateSet('menus','menuart','prompts','hud','effects','controller')][string[]]$Part = @('menus','menuart','prompts','hud','effects','controller'),
       [string]$Game, [string]$Work = (Join-Path $PSScriptRoot 'work'), [switch]$Elevated)
 $ErrorActionPreference = 'Stop'
 $padRel = 'ControllerDefaults\PC\vehicleset_pc_custom_pad.xml'
@@ -58,7 +58,7 @@ function Build-Part($p) {
             $t = [regex]::Replace($t, $rx, "`${1}$($fix.Controller[$k])`"") }
         Write-Bytes "$new\$padRel" $latin.GetBytes($t); Say "[build] controller"; return
     }
-    if (-not ('Bff' -as [type])) { Add-Type -ReferencedAssemblies System.Drawing -Path "$PSScriptRoot\src\Bff.cs", "$PSScriptRoot\src\Upscale.cs", "$PSScriptRoot\src\Match.cs" }
+    if (-not ('Bff' -as [type])) { Add-Type -ReferencedAssemblies System.Drawing -Path "$PSScriptRoot\src\Bff.cs", "$PSScriptRoot\src\Upscale.cs", "$PSScriptRoot\src\Match.cs", "$PSScriptRoot\src\Prompts.cs" }
     $tocs = @{}; $changed = @{}   # several packs can share one .toc, so collect the changes
     foreach ($pk in $fix.Textures[$p].Keys) {
         $rel = "Pakfiles\$pk"; $src = [IO.File]::ReadAllBytes((Get-Source $rel)); $es = [Bff]::List($src)
@@ -73,7 +73,12 @@ function Build-Part($p) {
                 $x = [Bff]::Get($src, $e); $made = $null; $l = $big[[IO.Path]::GetFileName($e.Name)]
                 if ($l) { $y = [Bff]::Get($lb, $l); $q = if ($lg.Whole) { 0, 0, [BitConverter]::ToInt32($y, 16), [BitConverter]::ToInt32($y, 12), 1 } else { [Larger]::Find($x, $y) }
                     if ($q[4] -ge $lg.Score) { $made = [Larger]::Cut($y, $q[0], $q[1], $q[2], $q[3], $lg.Width, $lg.Height, ([Dds]::Info($x) -match 'DXT1')); $used++ } }
-                if (!$made) { $made = [Hd]::Make($x, $scale, $sharp) }
+                if (!$made) { $made = switch ($scale) {
+                    'buttons' { , [Prompts]::Sheet($x, $sharp, "$PSScriptRoot\assets\xbox", $fix.Buttons) }
+                    'bootbuttons' { , [Prompts]::Sheet($x, $sharp, "$PSScriptRoot\assets\xbox", ($fix.Buttons + $fix.BootButtons)) }
+                    'text'    { , [Prompts]::Text($x, $sharp) }
+                    'widths'  { , [Prompts]::Widths($x, $sharp) }
+                    default   { , [Hd]::Make($x, $scale, $sharp) } } }
                 $rep.Add($e.Index, $made) } }
         if ($lg) { Say "[build] $pk : $used of $($rep.Count) pictures taken from $($lg.From)" }
         if ($p -eq 'effects' -and $fix.Smoke.Pack -eq $pk) { foreach ($n in $fix.Smoke.Files) {

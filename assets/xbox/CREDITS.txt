@@ -1,0 +1,4 @@
+Xbox Series Button Icons and Controls by Zacksly
+Source: https://zacksly.itch.io
+License: CC BY 3.0, https://creativecommons.org/licenses/by/3.0/
+The files here are unmodified. The tool tints them, adds a dark background and resizes them when it builds the game's button sheet.
