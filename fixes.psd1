@@ -65,18 +65,18 @@
     Index = @{ hud = 'DirPaks.toc'; menuart = 'GuiPaks.toc' }
     # Xbox Series buttons: 'column,row' in the button sheet = icon in assets\xbox | colour | size within the cell
     Buttons = @{
-        '0,0' = 'A|6CC24A|0.8';                '1,0' = 'B|F0483E|0.8';                '7,1' = 'X|3D9BF0|0.8';                '8,1' = 'Y|FFC22E|0.8'
-        '2,0' = 'View|FFFFFF|0.8';             '6,1' = 'Menu|FFFFFF|0.8';             '3,0' = 'Left Bumper|FFFFFF|0.8';      '0,1' = 'Right Bumper|FFFFFF|0.8'
-        '9,0' = 'Left Trigger|FFFFFF|0.8';     '5,1' = 'Right Trigger|FFFFFF|0.8';    '5,0' = 'Left Stick|FFFFFF|0.85';      '2,1' = 'Right Stick|FFFFFF|0.85'
-        '6,0' = 'Left Stick Click|FFFFFF|0.85'; '4,1' = 'Right Stick Click|FFFFFF|0.85'
-        '7,0' = 'Left Stick Left-Right|FFFFFF|0.92'; '8,0' = 'Left Stick Up-Down|FFFFFF|0.92'; '3,1' = 'Right Stick Up-Down|FFFFFF|0.92'
+        '0,0' = 'A|6CC24A|0.64';                '1,0' = 'B|F0483E|0.64';                '7,1' = 'X|3D9BF0|0.64';                '8,1' = 'Y|FFC22E|0.64'
+        '2,0' = 'View|FFFFFF|0.64';             '6,1' = 'Menu|FFFFFF|0.64';             '3,0' = 'Left Bumper|FFFFFF|0.64';      '0,1' = 'Right Bumper|FFFFFF|0.64'
+        '9,0' = 'Left Trigger|FFFFFF|0.64';     '5,1' = 'Right Trigger|FFFFFF|0.64';    '5,0' = 'Left Stick|FFFFFF|0.68';      '2,1' = 'Right Stick|FFFFFF|0.68'
+        '6,0' = 'Left Stick Click|FFFFFF|0.68'; '4,1' = 'Right Stick Click|FFFFFF|0.68'
+        '7,0' = 'Left Stick Left-Right|FFFFFF|0.736'; '8,0' = 'Left Stick Up-Down|FFFFFF|0.736'; '3,1' = 'Right Stick Up-Down|FFFFFF|0.736'
     }
     # The boot screens' sheet also has Xbox buttons in the keyboard slots
     BootButtons = @{
-        '8,2' = 'A|6CC24A|0.8';           '5,2' = 'B|F0483E|0.8';            '1,4' = 'X|3D9BF0|0.8';             '3,4' = 'Y|FFC22E|0.8'
-        '0,2' = 'View|FFFFFF|0.8';        '2,4' = 'Menu|FFFFFF|0.8';         '0,3' = 'Left Bumper|FFFFFF|0.8';   '8,3' = 'Right Bumper|FFFFFF|0.8'
-        '2,3' = 'Left Trigger|FFFFFF|0.8'; '0,4' = 'Right Trigger|FFFFFF|0.8'; '6,3' = 'Right Stick|FFFFFF|0.85'
-        '9,2' = 'Left Stick Click|FFFFFF|0.85'; '7,3' = 'Right Stick Click|FFFFFF|0.85'
+        '8,2' = 'A|6CC24A|0.64';           '5,2' = 'B|F0483E|0.64';            '1,4' = 'X|3D9BF0|0.64';             '3,4' = 'Y|FFC22E|0.64'
+        '0,2' = 'View|FFFFFF|0.64';        '2,4' = 'Menu|FFFFFF|0.64';         '0,3' = 'Left Bumper|FFFFFF|0.64';   '8,3' = 'Right Bumper|FFFFFF|0.64'
+        '2,3' = 'Left Trigger|FFFFFF|0.64'; '0,4' = 'Right Trigger|FFFFFF|0.64'; '6,3' = 'Right Stick|FFFFFF|0.68'
+        '9,2' = 'Left Stick Click|FFFFFF|0.68'; '7,3' = 'Right Stick Click|FFFFFF|0.68'
     }
     # Single values: '[<view name> > ]element@attribute' = new value. Original value in the comment.
     Settings = @{
