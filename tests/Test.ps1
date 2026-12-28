@@ -73,7 +73,7 @@ $cfg = Import-PowerShellDataFile "$root\fixes.psd1"
 Assert 'settings file loads' ($cfg.Textures.Count -eq 10 -and !($cfg.Options | Where-Object { !$cfg.Textures[$_] -and $_ -notin 'carfixes','driving' }) -and $cfg.Smoke.Files.Count -eq 6 -and $cfg.Controller.Count -eq 6)
 # Settings: only the named view changes; car distances are never lowered
 $ast = [Management.Automation.Language.Parser]::ParseFile("$root\Shift2Fix.ps1", [ref]$null, [ref]$null)
-$ast.FindAll({ param($a) $a -is [Management.Automation.Language.FunctionDefinitionAst] -and $a.Name -in 'Edit-Settings','Edit-CarDetail','Edit-HudSize','Edit-Colour','Get-ButtonMap','Get-Number','Edit-Chassis','Edit-Suspension' }, $true) | ForEach-Object { . ([scriptblock]::Create($_.Extent.Text)) }
+$ast.FindAll({ param($a) $a -is [Management.Automation.Language.FunctionDefinitionAst] -and $a.Name -in 'Edit-Settings','Edit-CarDetail','Edit-HudSize','Edit-SkipVideo','Edit-Colour','Get-ButtonMap','Get-Number','Edit-Chassis','Edit-Suspension' }, $true) | ForEach-Object { . ([scriptblock]::Create($_.Extent.Text)) }
 $inv = [Globalization.CultureInfo]::InvariantCulture; $fix = $cfg
 Assert 'only the named view changes' ((Edit-Settings '<v><view name="a"><range value="1" /></view><view name="b"><range value="1" /></view></v>' @{ 'b > range@value' = '9' }) -ceq '<v><view name="a"><range value="1" /></view><view name="b"><range value="9" /></view></v>')
 Assert 'only the named block changes' ((Edit-Settings '<d><prop name="Name" data="A" /><prop name="S" data="1" /></data><prop name="Name" data="B" /><prop name="S" data="1" /></data>' @{ 'B : S' = '9' }) -ceq '<d><prop name="Name" data="A" /><prop name="S" data="1" /></data><prop name="Name" data="B" /><prop name="S" data="9" /></data>')
@@ -189,6 +189,15 @@ try {
     Assert 'tuner driving switch defaults to original, saves, and clears' ($initOk -and $saveOk -and $clrOk)
     $setupText = [IO.File]::ReadAllText("$root\Setup.ps1")
     Assert 'setup default options include full combo' ($setupText -match '\$Options\s*=\s*@\(''colour'',''sound'',''rivals'',''driving''\)')
+    # Wave 2: skippable videos, 6-face envmaps, surface audio, reputation scoring, and 16x AF in DXVK
+    $skipOut = Edit-SkipVideo '<d><prop name="AllowVideoSkip" data="0" /><prop name="AllowVideoSkip" data="1" /></d>'
+    $skipThrew = $false; try { $null = Edit-SkipVideo '<d><prop name="AllowVideoSkip" data="1" /></d>' } catch { $skipThrew = $true }
+    Assert 'skip video flips 0 to 1 and rejects none' ($skipOut -ceq '<d><prop name="AllowVideoSkip" data="1" /><prop name="AllowVideoSkip" data="1" /></d>' -and $skipThrew)
+    $camCfg = $cfg.Settings['cameras\cameraconfig.xml']
+    $env6Ok = !(@('BumperCam','BonnetCam','CockpitCam','HelmetCam','ChaseCam') | Where-Object { $camCfg["$_ : EnvMapUpdatesPerFrame"] -ne '6' })
+    Assert 'wave 2 settings present in fixes.psd1' ($cfg.Textures.prompts['BOOTFLOW.bff']['movies\nis_event.xml'][0] -eq 'skipvideo' -and $cfg.Textures.sound['BOOTUPAUDIO.bff'] -and $cfg.Textures.rivals['BOOTPSA.bff']['properties\reputation_scoring.xml'][0] -eq 'settings' -and $env6Ok)
+    $fastText = [IO.File]::ReadAllText("$root\Fast.ps1")
+    Assert 'Fast.ps1 enables 16x anisotropic filtering' ($fastText -match 'd3d9\.samplerAnisotropy\s*=\s*16')
 } finally {
     if (Test-Path -LiteralPath $dtmp) { Remove-Item -LiteralPath $dtmp -Recurse -Force }
 }

@@ -93,6 +93,12 @@ function Edit-Colour([string]$t) {
 function Edit-HudSize([string]$t, [int]$times) {
     [regex]::Replace($t, '(<GUI file="[^"]+" width=")(\d+)(" height=")(\d+)"', { param($m) $m.Groups[1].Value + ($times * [int]$m.Groups[2].Value) + $m.Groups[3].Value + ($times * [int]$m.Groups[4].Value) + '"' })
 }
+# Makes career and intro videos skippable
+function Edit-SkipVideo([string]$t) {
+    $rx = '(<prop name="AllowVideoSkip" data=")0(")'
+    if ([regex]::Matches($t, $rx).Count -lt 1) { throw 'No unskippable video settings found' }
+    [regex]::Replace($t, $rx, '${1}1${2}')
+}
 # Changes single values in a car's chassis file. Settings are stored as a step number within a range (start, step, count), so real values are converted to the nearest step.
 function Get-Number([string]$v) { [regex]::Replace(($v -replace '\s'), '-?\d*\.?\d+', { param($m) ([double]::Parse($m.Value, $inv)).ToString('0.######', $inv) }).ToLower() }
 function Edit-Chassis([string]$t, [string]$car, [bool]$all) {
@@ -158,13 +164,14 @@ function Build-Part($p) {
                     if ($q[4] -ge $lg.Score) { $made = [Larger]::Cut($y, $q[0], $q[1], $q[2], $q[3], $lg.Width, $lg.Height, ([Dds]::Info($x) -match 'DXT1')); $used++ } }
                 if (!$made) { $made = switch ($scale) {
                     'buttons' { , [Prompts]::Sheet($x, $sharp, "$PSScriptRoot\assets", (Get-ButtonMap $fix)) }
-                    'settings'  { $a = $latin.GetString($x); $b = Edit-Settings $a $fix.Settings[$n]; [void][xml]$b.Substring($b.IndexOf('<')); , $latin.GetBytes($b) }
+                    'settings'  { $a = $latin.GetString($x); $b = Edit-Settings $a $fix.Settings[$n]; [void][xml]([regex]::Replace($b.Substring($b.IndexOf('<')), '(?s)<!--.*?-->', '')); , $latin.GetBytes($b) }
                     'colour'    { $b = Edit-Colour $latin.GetString($x); [void][xml]$b.Substring($b.IndexOf('<')); , $latin.GetBytes($b) }
                     'contact'   { $a = $latin.GetString($x); $rx = '(?m)^(\s*FeelerFlags=)1(?=\s)'; if ([regex]::Matches($a, $rx).Count -ne 1) { throw "$pk : collision setting not as expected" }; , $latin.GetBytes([regex]::Replace($a, $rx, '${1}0')) }
                     'chassis'   { , $latin.GetBytes((Edit-Chassis $latin.GetString($x) ([IO.Path]::GetFileName($n)) ($p -eq 'driving'))) }
                     'suspension' { , $latin.GetBytes((Edit-Suspension $latin.GetString($x))) }
                     'cardetail' { $a = $latin.GetString($x); $b = Edit-CarDetail $a; if ($a -ceq $b) { throw "No car distances found in $n" }; [void][xml]$b.Substring($b.IndexOf('<')); , $latin.GetBytes($b) }
                     'hudsize'   { $b = Edit-HudSize $latin.GetString($x) $sharp; [void][xml]$b.Substring($b.IndexOf('<')); , $latin.GetBytes($b) }
+                    'skipvideo' { $b = Edit-SkipVideo $latin.GetString($x); [void][xml]$b.Substring($b.IndexOf('<')); , $latin.GetBytes($b) }
                     'text'    { , [Prompts]::Text($x, $sharp) }
                     'widths'  { , [Prompts]::Widths($x, $sharp) }
                     default   { $ai = Get-AiPicture $x $scale; if ($ai) { $smart++; , [Hd]::FromPng($ai, $x, $scale) } else { , [Hd]::Make($x, $scale, $sharp) } } } }
@@ -228,7 +235,8 @@ try {
                 if (($b -eq $old -or !(Test-Path -LiteralPath "$old\$f")) -and (Test-Path -LiteralPath "$Game\$f")) { Set-File $q.FullName "$Game\$f"; Say "[undo] $f" } } } }
     } elseif ($Action -eq 'Undo') {
         $did = 0
-        $on = !$option -or (@($files | Where-Object { (Test-Path -LiteralPath "$new\$_") -and (Get-Sha "$Game\$_") -eq (Get-Sha "$new\$_") }).Count -eq $files.Count)
+        $built = @($files | Where-Object { Test-Path -LiteralPath "$new\$_" })
+        $on = !$option -or ($built.Count -gt 0 -and @($built | Where-Object { (Get-Sha "$Game\$_") -eq (Get-Sha "$new\$_") }).Count -eq $built.Count)
         if ($on) { foreach ($f in $files) { if (Test-Path -LiteralPath "$old\$f") { Set-File "$old\$f" "$Game\$f"; Say "[undo] $f"; $did++ } } }
         if ($option -and !$did) { Say "[undo] $option is not installed" }
     } else {

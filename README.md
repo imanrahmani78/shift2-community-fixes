@@ -67,8 +67,8 @@ still uses the original packs, **not** on an unpacked one, where some of them ma
 |---|---|
 | `menus` | Icons, new button prompts, flags enlarged 4x; upgrade pictures, car pictures and series logos 2x |
 | `menuart` | Track-select pictures and small manufacturer logos rebuilt from larger versions already in the game. Track and big manufacturer logos, badges, car, wheel and mode pictures enlarged 2x to 4x. Enlarged packs keep their group sizes updated and compressed under the 16 MB loading buffer so loading never freezes (career posters confirmed loading in the game) |
-| `prompts` | Xbox Series button icons instead of Xbox 360 ones, crisper text edges and corrected letter spacing. `menus`, `menuart`, `hud` and `view` hold copies of the same buttons and fonts, so install them together |
-| `view` | No blur near the car at speed, less blur in helmet view and after crashes. Head movement in helmet view cut by more than half. Reflections reach 400 m instead of 100 m; mirrors, reflections and wet roads show more detailed models. Also holds the in-race buttons and text |
+| `prompts` | Xbox Series button icons instead of Xbox 360 ones, crisper text edges, corrected letter spacing, and skippable career and intro videos (`AllowVideoSkip = 1`). `menus`, `menuart`, `hud` and `view` hold copies of the same buttons and fonts, so install them together |
+| `view` | No blur near the car at speed, less blur in helmet view and after crashes. Head movement in helmet view cut by more than half. Reflections reach 400 m instead of 100 m; mirrors, reflections and wet roads show more detailed models; all 5 driving cameras update all 6 car-reflection faces every frame. Also holds the in-race buttons and text |
 | `cars` | Detailed car models stay visible to 100 m instead of about 10 m, and wheels no longer disappear at about 60 m. Costs performance with many cars |
 | `hud` | HUD icons, start lights and telemetry enlarged 4x. Dials of all cars enlarged 2x or 4x, digital display fonts 4x, and digital displays drawn at three times the size inside the game |
 | `contact` | 42 cars use a collision setting that can make cars stick together on contact. They now use the same value as the other 81 |
@@ -89,8 +89,8 @@ Recommended extra options (enabled by default in `START HERE` and `Setup.ps1`; u
 | Option | Change |
 |---|---|
 | `colour` | Slightly deeper shadows and about 10% richer colours, with a filter the game has but never switches on. It is applied before the HUD is drawn |
-| `sound` | No muffling in helmet view, own engine a little louder, rivals clearly louder, 6 rival engines at once instead of 4 |
-| `rivals` | The game no longer changes the rivals' skill depending on your results. Not tested in the game yet |
+| `sound` | No muffling in helmet view, own engine a little louder, rivals clearly louder, 6 rival engines at once instead of 4, and clearer tyre, road, kerb and wind audio (`carsoundconfig.xml` and `surfacesoundconfig.xml`). Updated audio settings not tested in the game yet |
+| `rivals` | The game no longer changes the rivals' skill depending on your results, quick races award cash and XP, and replayed career races still earn XP. Not tested in the game yet |
 | `carfixes` | Clear car data mistakes (missing values, asymmetric front suspension arms, typos) across 154 cars. Optional alternative to `driving` |
 | `driving` | `carfixes` plus handling changes from the community patch. On by default in `START HERE` and `Setup.ps1`; switchable back to Original or `carfixes` anytime in F9. Install and F9 switch confirmed working on the EA edition |
 
@@ -110,7 +110,7 @@ To go back to the filter, delete `work\ai\up` and `work\ai\up3d` and install aga
 ## Optional: faster version
 
 **Smoother performance** makes a copy of the game's program files that uses [DXVK](https://github.com/doitsujin/dxvk) and may use 4 GB of memory instead of 2.
-Start it with `PlayFast.bat`, or run `.\Shortcut.ps1` for a desktop icon that starts the game together with the live tuner. It uses your installed game's data and saves, and the installed program stays as it is.
+Start it with `PlayFast.bat`, or run `.\Shortcut.ps1` for a desktop icon that starts the game together with the live tuner. It uses your installed game's data and saves, enables 16× anisotropic filtering in `dxvk.conf` for sharper roads at steep angles, and leaves the installed program as it is.
 It worked on the one PC it was tried on (EA edition, RTX 4070). `.\Fast.ps1 -Remove` deletes it.
 
 ## With commands instead of buttons
@@ -168,7 +168,7 @@ The pack format is described in [docs/FORMAT.md](docs/FORMAT.md).
 ## Credits and licence
 
 The [Unofficial Community Patch](https://github.com/ermo/s2u_ucp) (matt2380, JDougNY, ermo, pez2k and contributors) and its extraction script helped confirm the pack
-format, and its changelog pointed to the collision setting. The car fix and handling values in `community.txt` also come from that patch's research:
+format, and its changelog pointed to the collision setting. The car fix and handling values in `community.txt`, as well as the skippable video, surface/wind audio and quick-race reward values, also come from that patch's research:
 no files from the patch are included here, only values converted to the game's original tuning steps. The code here is a separate implementation, under the [MIT licence](LICENSE).
 
 Keyboard icons are from [Input Prompts](https://kenney-assets.itch.io/input-prompts) by Kenney (CC0).

@@ -30,7 +30,7 @@
         } }
         # New Xbox buttons and sharper text in the remaining packs. MenuTextures, IGPHASEHUD and GUILOADINGTEXTURES hold copies too, see above and below.
         prompts = @{
-            'BOOTFLOW.bff' = @{ 'cameras\cameraconfig.xml' = 'settings', 0; 'gui\consolebuttons000.dds' = 'buttons', 2; 'gui\font_block_gothic_16_distance.dds' = 'text', 1.5; 'gui\font_block_gothic_16_distance.bfont' = 'widths', 1024 }
+            'BOOTFLOW.bff' = @{ 'cameras\cameraconfig.xml' = 'settings', 0; 'movies\nis_event.xml' = 'skipvideo', 0; 'gui\consolebuttons000.dds' = 'buttons', 2; 'gui\font_block_gothic_16_distance.dds' = 'text', 1.5; 'gui\font_block_gothic_16_distance.bfont' = 'widths', 1024 }
             'MenuSetup.bff' = @{ 'gui\font_block_gothic_16_distance.bfont' = 'widths', 1024; 'gui\font_block_gothic_39_distance.bfont' = 'widths', 1024 }
         }
         # Less blur, better reflections and mirrors. This pack also holds the in-race buttons and text.
@@ -65,8 +65,10 @@
         colour = @{
             'BOOTPERSISTENT.bff' = @{ 'render\postprocessingfilters.xml' = 'colour', 0 }; 'BOOTSPLASH.bff' = @{ 'render\postprocessingfilters.xml' = 'colour', 0 }
             'IGPHASETEMP.bff' = @{ 'render\postprocessingfilters.xml' = 'colour', 0 } }
-        sound = @{ 'BOOTFLOW.bff' = @{ 'audio\gameaudiosettings.xml' = 'settings', 0; 'audio\carsoundconfig.xml' = 'settings', 0 } }
-        rivals = @{ 'BOOTPSA.bff' = @{ 'properties\adaptiveai.xml' = 'settings', 0 } }
+        sound = @{
+            'BOOTFLOW.bff' = @{ 'audio\gameaudiosettings.xml' = 'settings', 0; 'audio\carsoundconfig.xml' = 'settings', 0 }
+            'BOOTUPAUDIO.bff' = @{ 'audio\surfacesoundconfig.xml' = 'settings', 0 } }
+        rivals = @{ 'BOOTPSA.bff' = @{ 'properties\adaptiveai.xml' = 'settings', 0; 'properties\reputation_scoring.xml' = 'settings', 0 } }
     }
     # Small pictures that the game also ships in a larger version. 
     # Score: use it only if the small one is found inside it. Whole: same artwork, use all of it. Otherwise the '*' scale applies.
@@ -113,8 +115,15 @@
     # Single values: '[<view name> > ]element@attribute' = new value. Original value in the comment.
     # '<name> : property' is for files that list <prop name=... data=...> under a named block.
     Settings = @{
-        # Head movement in the helmet view. The normal cockpit view uses 0;0;1.5
-        'cameras\cameraconfig.xml' = @{ 'HelmetCam : HeadPhysicsScale' = '0.8;0.1;1' }   # 2;0.1;2.1 in races
+        # Head movement in the helmet view, and full 6-face car reflections on all driving cameras. The normal cockpit view uses 0;0;1.5
+        'cameras\cameraconfig.xml' = @{
+            'HelmetCam : HeadPhysicsScale' = '0.8;0.1;1'      # 2;0.1;2.1 in races
+            'BumperCam : EnvMapUpdatesPerFrame' = '6'         # 3   update all 6 reflection faces every frame
+            'BonnetCam : EnvMapUpdatesPerFrame' = '6'         # 3
+            'CockpitCam : EnvMapUpdatesPerFrame' = '6'        # 3
+            'HelmetCam : EnvMapUpdatesPerFrame' = '6'         # 3
+            'ChaseCam : EnvMapUpdatesPerFrame' = '6'          # 4
+        }
         'cameras\speeddepthoffield.xml' = @{
             'MaxBlur@near_low' = '0.0'            # 0.75  blur near the car at speed
             'MaxBlur@near_high' = '0.0'           # 1.0
@@ -127,7 +136,20 @@
             'GameAudioSettings : CarCategory_MaximumVolume' = '0.42'             # 0.378
             'GameAudioSettings : OpponentCarCategory_MaximumVolume' = '0.46'     # 0.38
         }
-        'audio\carsoundconfig.xml' = @{ 'CarSoundConfig : MaxAIEngineSounds' = '6' }   # 4   rival engines heard at once
+        'audio\carsoundconfig.xml' = @{
+            'CarSoundConfig : MaxAIEngineSounds' = '6'        # 4         rival engines heard at once
+            'CarSoundConfig : SurfacesReverb' = '0.3;0.1'     # 0.85;0.28 clearer road and kerb sound
+            'CarSoundConfig : JetstreamReverb' = '0.5;0.5'    # 0;0
+            'CarSoundConfig : WindReverb' = '0.5;0.5'         # 0;0
+            'CarSoundConfig : SurfacesVolumeOverride' = '2.0' # 1
+        }
+        'audio\surfacesoundconfig.xml' = @{ 'SurfaceSoundConfig : Maximum_TyreLoadOverMass' = '1' }   # 5   clearer tyre feedback
+        # Quick races award cash and XP, and replayed career races still earn XP
+        'properties\reputation_scoring.xml' = @{
+            'AwardSoloNonCareerCash@Value' = 'yes'            # no
+            'AwardSoloNonCareerXP@Value' = 'yes'              # no
+            'AwardCareerXPRepeatedly@Value' = 'yes'           # no
+        }
         # The game moves the rivals' skill up or down depending on your result. 0 = your chosen difficulty stays as it is.
         'properties\adaptiveai.xml' = @{
             ' : Change first place 10+s' = '0'    # 6    won by more than 10 seconds

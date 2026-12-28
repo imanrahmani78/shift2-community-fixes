@@ -37,5 +37,5 @@ $exe = "$dir\shift2u.exe"; $b = [IO.File]::ReadAllBytes($exe); $pe = [BitConvert
 if ([BitConverter]::ToUInt32($b, $pe) -ne 0x4550 -or [BitConverter]::ToUInt16($b, $pe + 4) -ne 0x14C) { throw 'shift2u.exe is not the expected 32-bit program' }
 $b[$pe + 22] = $b[$pe + 22] -bor 0x20; [IO.File]::WriteAllBytes($exe, $b)
 Copy-Item -LiteralPath $dll "$dir\d3d9.dll" -Force
-if (!(Test-Path -LiteralPath "$dir\dxvk.conf")) { [IO.File]::WriteAllText("$dir\dxvk.conf", "# remove the # below to show the frame rate and memory in a corner`r`n# dxvk.hud = fps,memory`r`n") }
+if (!(Test-Path -LiteralPath "$dir\dxvk.conf")) { [IO.File]::WriteAllText("$dir\dxvk.conf", "# Force full 16x anisotropic filtering on roads and track surfaces`r`nd3d9.samplerAnisotropy = 16`r`n# remove the # below to show the frame rate and memory in a corner`r`n# dxvk.hud = fps,memory`r`n") }
 'Ready. Start it with PlayFast.bat'
