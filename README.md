@@ -84,15 +84,15 @@ AI pictures add these parts:
 | `interiors`, `bodies` | Car interiors, lit dials, body details, drivers, fabrics and vinyls enlarged 2x |
 | `liveries`, `tracks` | Race liveries and trackside surfaces enlarged 2x. Nürburgring confirmed loading; other tracks, the 13 compressed liveries and a full 42-car grid are not tested in the game yet |
 
-Extra options, installed one at a time after the rest:
+Recommended extra options (enabled by default in `START HERE` and `Setup.ps1`; uncheck any you don't want or pass `-Options` to `Setup.ps1`, e.g. `-Options none` for base fixes only):
 
 | Option | Change |
 |---|---|
 | `colour` | Slightly deeper shadows and about 10% richer colours, with a filter the game has but never switches on. It is applied before the HUD is drawn |
 | `sound` | No muffling in helmet view, own engine a little louder, rivals clearly louder, 6 rival engines at once instead of 4 |
 | `rivals` | The game no longer changes the rivals' skill depending on your results. Not tested in the game yet |
-| `carfixes` | Clear car data mistakes (missing values, asymmetric front suspension arms, typos) across 154 cars. Off by default. Not tested in the game yet |
-| `driving` | `carfixes` plus handling changes from the community patch. Off by default; only one of `carfixes` or `driving` can be on at a time. Not tested in the game yet |
+| `carfixes` | Clear car data mistakes (missing values, asymmetric front suspension arms, typos) across 154 cars. Optional alternative to `driving` |
+| `driving` | `carfixes` plus handling changes from the community patch. On by default in `START HERE` and `Setup.ps1`; switchable back to Original or `carfixes` anytime in F9. Install and F9 switch confirmed working on the EA edition |
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File Shift2Fix.ps1 -Action Install -Part colour
@@ -141,12 +141,12 @@ shake and field of view, with presets.
 | F9 | Show or hide the window |
 | F10 | Next preset |
 
-- The tuner works on the running game's memory and never changes game files. Your last tuner settings are applied each time you use it.
+- The tuner works on the running game's memory and never changes game files. Fresh installs default to the **Steady** camera preset; your last tuner settings are applied each time you use it.
 - The first run of `Play.bat` turns on the game's own windowed mode in `graphicsconfig.xml`; the tuner then removes the frame and fills the screen. The first version of that file is kept in `work`.
 - To go back to fullscreen, close the game, open `Tuner.bat` and click **Borderless: on**.
 - `Tuner.bat` opens only the tuner, for a game that is already running.
 - **Keyboard or Xbox buttons:** while the tuner runs, the menus show keyboard keys after you use the keyboard or mouse, and Xbox buttons after you use the pad. Without the tuner they always show Xbox buttons. The Autolog button has no key icon yet.
-- **Driving choice:** the F9 window includes a **Driving** row (**Original** / **Car fixes** / **Community driving**). It stays **Original** (off) by default. When you pick a different option, your choice is saved and applied automatically after you close the game (Windows asks for permission), or right away with **Apply now** if the game is already closed. Not tested in the game yet.
+- **Driving choice:** the F9 window includes a **Driving** row (**Original** / **Car fixes** / **Community driving**) showing which option is active. `START HERE` and `Setup.ps1` install **Community driving** by default. When you pick a different option, your choice is saved and applied automatically after you close the game (Windows asks for permission), or right away with **Apply now** if the game is already closed. Confirmed working on the EA edition.
 - These settings can't be rows in the game's own menus: each row calls a function inside the EXE, and there is none for the camera.
 
 Camera tuning was confirmed in the game with the EA edition. Borderless works in the game too.

@@ -177,6 +177,7 @@ try {
     Assert 'driving mode command escapes quotes and encodes base64' ($dcmd -like "*C:\a''b\Shift2Fix.ps1*" -and $dcmd -like "*C:\game''dir*" -and $dcmd -like "*C:\work''dir*" -and [Text.Encoding]::Unicode.GetString([Convert]::FromBase64String($denc)) -ceq $dcmd)
     [IO.File]::WriteAllText("$dtmp\game\Pakfiles\PHYSICSMENU.bff", 'ORIG')
     $tf = New-Object TunerForm ([CamBase[]]@()), "$dtmp\work\tuner.txt", "$dtmp\work\gc.xml", $false
+    $camDefOk = (($tf.Values -join ',') -eq '40,30,0,100,1,0,0,0')
     $tf.InitDriving("$dtmp\game", "$dtmp\Shift2Fix.ps1", "$dtmp\work")
     $initOk = ($tf.DrivingInstalled -eq 0 -and $tf.DrivingChoice -eq 0)
     $tf.SetDriving(1)
@@ -184,7 +185,10 @@ try {
     $tf.SetDriving(0)
     $clrOk = ($tf.DrivingChoice -eq 0 -and !(Test-Path -LiteralPath "$dtmp\work\driving.txt"))
     $tf.Dispose()
+    Assert 'tuner defaults to Steady camera preset' $camDefOk
     Assert 'tuner driving switch defaults to original, saves, and clears' ($initOk -and $saveOk -and $clrOk)
+    $setupText = [IO.File]::ReadAllText("$root\Setup.ps1")
+    Assert 'setup default options include full combo' ($setupText -match '\$Options\s*=\s*@\(''colour'',''sound'',''rivals'',''driving''\)')
 } finally {
     if (Test-Path -LiteralPath $dtmp) { Remove-Item -LiteralPath $dtmp -Recurse -Force }
 }

@@ -100,14 +100,14 @@ public class TunerForm : Form {
   [DllImport("user32")] static extern bool RegisterHotKey(IntPtr h,int id,uint m,uint k);
   [DllImport("user32")] static extern bool UnregisterHotKey(IntPtr h,int id);
   const int N=8; public static readonly string[] Names={"Head movement","Crash shake","Speed shake","Field of view","Helmet frame","Seat height","Seat forward","View tilt"};
-  static readonly int[] Default={100,100,100,100,1,0,0,0}, Step={5,5,5,5,1,1,1,1};
+  static readonly int[] Default={40,30,0,100,1,0,0,0}, Step={5,5,5,5,1,1,1,1};
   public static readonly int[] Min={0,0,0,80,0,-15,-25,-10}, Max={300,200,300,130,1,15,25,10};
   public static readonly string[] Presets={"Current","Steady","Arcade","Simulation","Lively"};
   public static readonly int[][] PresetValues={ new[]{100,100,100,100}, new[]{40,30,0,100}, new[]{70,60,150,110}, new[]{150,100,120,95}, new[]{250,100,100,100} };
   readonly CamBase[] cams; readonly string save, display; readonly bool follow; bool frameless, seen; int gone; readonly Button win=new Button(); readonly Label note=new Label(); readonly int[] val=(int[])Default.Clone(); readonly TrackBar[] bar=new TrackBar[N]; readonly Label[] num=new Label[N], nam=new Label[N]; readonly Label state=new Label();
   string realGame, fixScript, workDir, drivingFile; int installedDriving, wantedDriving; volatile bool drivingRunning; volatile string drivingMsg;
   readonly Button[] drvBtn=new Button[3]; readonly Button drvApply=new Button(); readonly Label drvNote=new Label();
-  readonly System.Windows.Forms.Timer timer=new System.Windows.Forms.Timer(); CamTuner tuner; int pid, sel, preset; public Dictionary<uint,LiveButtons.Slot> Buttons; ButtonSwitcher prompts; volatile bool busy; volatile string msg="Looking for the game..."; bool loading;
+  readonly System.Windows.Forms.Timer timer=new System.Windows.Forms.Timer(); CamTuner tuner; int pid, sel, preset=1; public Dictionary<uint,LiveButtons.Slot> Buttons; ButtonSwitcher prompts; volatile bool busy; volatile string msg="Looking for the game..."; bool loading;
   protected override CreateParams CreateParams { get { var p=base.CreateParams; p.ExStyle|=0x08000000|0x8; return p; } }
   protected override bool ShowWithoutActivation { get { return true; } }
   public TunerForm(CamBase[] c,string file,string displayFile,bool withGame){ follow=withGame; cams=c; save=file; display=displayFile; try{ frameless=Borderless.IsOn(display); }catch{} Text="Shift 2 live tuning"; TopMost=true; FormBorderStyle=FormBorderStyle.FixedToolWindow; StartPosition=FormStartPosition.Manual; Location=new Point(40,40); BackColor=Color.FromArgb(24,26,30); ForeColor=Color.White; Font=new Font("Segoe UI",11f); AutoSize=true; AutoSizeMode=AutoSizeMode.GrowAndShrink; Padding=new Padding(10); Opacity=0.93;
@@ -124,7 +124,7 @@ public class TunerForm : Form {
     t.Controls.Add(df,1,N+4); t.SetColumnSpan(df,2);
     drvNote.AutoSize=true; drvNote.ForeColor=Color.Silver; t.Controls.Add(drvNote,0,N+5); t.SetColumnSpan(drvNote,3);
     Controls.Add(t);
-    try{ if(File.Exists(save)){ var p=File.ReadAllText(save).Split(','); for(int i=0;i<N && i<p.Length;i++) val[i]=Math.Max(Min[i],Math.Min(Max[i],int.Parse(p[i]))); preset=Array.FindIndex(PresetValues,delegate(int[] q){ for(int i=0;i<4;i++) if(q[i]!=val[i]) return false; return true; }); } }catch{ Array.Copy(Default,val,N); preset=0; }
+    try{ if(File.Exists(save)){ var p=File.ReadAllText(save).Split(','); for(int i=0;i<N && i<p.Length;i++) val[i]=Math.Max(Min[i],Math.Min(Max[i],int.Parse(p[i]))); preset=Array.FindIndex(PresetValues,delegate(int[] q){ for(int i=0;i<4;i++) if(q[i]!=val[i]) return false; return true; }); } }catch{ Array.Copy(Default,val,N); preset=1; }
     Show2(); timer.Interval=1000; timer.Tick+=delegate{ Tick(); }; }
   protected override void OnShown(EventArgs e){ base.OnShown(e); string bad=""; for(int i=0;i<5;i++) if(!RegisterHotKey(Handle,i+1,i==1||i==2?0u:0x4000u,(uint)(0x75+i))) bad+=" F"+(6+i); if(bad!="") Text+=" (keys in use elsewhere:"+bad+")"; timer.Start(); keyTimer.Interval=30; keyTimer.Tick+=delegate{ ReadKeys(); }; keyTimer.Start(); if(follow) BeginInvoke((MethodInvoker)Hide); }
   protected override void OnFormClosed(FormClosedEventArgs e){ timer.Stop(); keyTimer.Stop(); for(int i=1;i<=5;i++) UnregisterHotKey(Handle,i); if(prompts!=null) prompts.Dispose(); if(tuner!=null && !busy) tuner.Dispose(); base.OnFormClosed(e); }
@@ -200,7 +200,7 @@ public class TunerForm : Form {
     bool pending=wantedDriving!=installedDriving;
     drvApply.Visible=pending && pid==0 && !drivingRunning && !string.IsNullOrEmpty(fixScript);
     drvNote.ForeColor=pending?Color.FromArgb(255,190,80):Color.Silver;
-    drvNote.Text=drivingMsg!=null?drivingMsg:pending && pid!=0?"Saved. Applies when the game closes (Windows asks permission)":pending?"Saved. Click Apply now, or it applies after you play (Windows asks permission)":installedDriving==0?"Off by default. Original game driving":"Active: "+DrivingMode.Names[installedDriving]; }
+    drvNote.Text=drivingMsg!=null?drivingMsg:pending && pid!=0?"Saved. Applies when the game closes (Windows asks permission)":pending?"Saved. Click Apply now, or it applies after you play (Windows asks permission)":installedDriving==0?"Active: Original":"Active: "+DrivingMode.Names[installedDriving]; }
   // The Vulkan version can be shown straight on the screen, over every other window, when its window is exactly as big as the screen.
   // One extra row below the edge prevents that. Only while this window is open, so the game's picture is exact the rest of the time.
   public bool Vulkan; IntPtr game;

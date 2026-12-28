@@ -5,12 +5,12 @@ One-step setup: checks the PC, downloads what is missing, builds the improved fi
   .\Setup.ps1 -Mode HD         plus AI pictures for menus, HUD, dials, cars, interiors and drivers. Allow about an hour, or several on a slower PC
   .\Setup.ps1 -Mode Full       plus tracks and liveries. Allow several hours
   .\Setup.ps1 -Check           only shows what is there and what is missing
-Add -Options colour,sound for the extra options, -Shortcut for a desktop icon. For buttons instead of commands, use "START HERE.bat".
+Add -Options colour,sound,rivals,driving (the recommended combo, installed by default; use -Options none for base fixes only), -Shortcut for a desktop icon. For buttons instead of commands, use "START HERE.bat".
 Add -Fast for the DXVK + 4 GB version (see Fast.ps1), -Yes to answer yes to every question. Safe to run again: finished pictures are kept.
 No special graphics card is needed.
 #>
 param([ValidateSet('Basic','HD','Full')][string]$Mode, [string]$Game, [switch]$Fast, [switch]$Yes, [switch]$Check, [switch]$NoInstall, [int]$Limit,
-      [ValidateSet('none','colour','sound','rivals','carfixes','driving')][string[]]$Options = 'none', [switch]$Shortcut)
+      [ValidateSet('none','colour','sound','rivals','carfixes','driving')][string[]]$Options = @('colour','sound','rivals','driving'), [switch]$Shortcut)
 $ErrorActionPreference = 'Stop'; . "$PSScriptRoot\src\Find-Game.ps1"; . "$PSScriptRoot\src\Find-Python.ps1"
 function Confirm-Step([string]$q) { if ($Yes) { return $true }; (Read-Host "$q [y/n]") -match '^\s*y' }
 # Each step runs on its own, so a failure stops the setup before anything is installed

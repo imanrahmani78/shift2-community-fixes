@@ -38,8 +38,10 @@ $full = Add-Choice $g1 RadioButton 'Everything' 'Recommended, plus race liveries
 $g2 = Add-Group '2.  Extras'
 $fast = Add-Choice $g2 CheckBox 'Smoother performance' 'Makes a second way to start the game that uses modern graphics software (DXVK) and more memory. Your installed game stays as it is.' $true
 $icon = Add-Choice $g2 CheckBox 'Desktop icon' 'Starts the game full screen, with the F9 settings window and button icons that follow your keyboard or gamepad.' $true
-$colour = Add-Choice $g2 CheckBox 'Richer colours' 'Slightly deeper shadows and stronger colours.' (Test-Path -LiteralPath "$work\options\colour\originals")
-$sound = Add-Choice $g2 CheckBox 'Louder engines' 'No muffled sound in the helmet view, and you hear your rivals better.' (Test-Path -LiteralPath "$work\options\sound\originals")
+$colour = Add-Choice $g2 CheckBox 'Richer colours' 'Slightly deeper shadows and stronger colours.' $true
+$sound = Add-Choice $g2 CheckBox 'Louder engines' 'No muffled sound in the helmet view, and you hear your rivals better.' $true
+$rivals = Add-Choice $g2 CheckBox 'Consistent rivals' 'Keeps your chosen AI difficulty steady instead of rubber-banding.' $true
+$driving = Add-Choice $g2 CheckBox 'Community driving & car fixes' 'Fixes data mistakes across 154 cars and adds community handling. Switchable back to Original or Car fixes anytime in F9.' $true
 $bar = New-Object Windows.Forms.ProgressBar; $bar.Width = $wide; $bar.Height = [int]($em * .8); $bar.Visible = $false; $bar.Margin = New-Object Windows.Forms.Padding 0, 0, 0, ([int]($em * .4)); $page.Controls.Add($bar)
 $state = Add-Text $page '' $white 11; $row = Add-Row
 $go = Add-Button $row 'Install' $true { Start-Install }; $play = Add-Button $row 'Play' $false { Start-Game }; $undo = Add-Button $row 'Undo everything' $false { Start-Undo }; $stop = Add-Button $row 'Stop' $false { Stop-Work }; $stop.Visible = $false
@@ -67,7 +69,7 @@ function Start-Install {
     if ($fast.Checked -and !(Test-Path -LiteralPath "$work\dxvk\dxvk-3.2.1.tar.gz")) { $get += '- DXVK, from GitHub (18 MB).' }
     $text = "This changes files in your game folder and keeps a copy of every original.`n`n"; if ($get) { $text += "It downloads:`n$($get -join "`n")`n`n" }
     $text += "Near the end, Windows asks for permission. Click Yes there. Keep the PC on and do not start the game until it is finished.`n`nStart now?"; if ((Show-Message $text YesNo Question) -ne 'Yes') { return }
-    $o = @($(if ($colour.Checked) { 'colour' }), $(if ($sound.Checked) { 'sound' }) | Where-Object { $_ }); if (!$o) { $o = @('none') }
+    $o = @($(if ($colour.Checked) { 'colour' }), $(if ($sound.Checked) { 'sound' }), $(if ($rivals.Checked) { 'rivals' }), $(if ($driving.Checked) { 'driving' }) | Where-Object { $_ }); if (!$o) { $o = @('none') }
     Start-Work install "& $(Get-Quoted "$PSScriptRoot\Setup.ps1") -Mode $mode -Yes -Options $($o -join ',') -Game $(Get-Quoted $Game)$(if ($fast.Checked) { ' -Fast' })$(if ($icon.Checked) { ' -Shortcut' })" }
 function Start-Undo { if (!(Test-Closed)) { return }; if ((Show-Message "This puts every original game file back. Windows asks for permission: click Yes.`n`nYour saved games are not touched. Continue?" YesNo Question) -eq 'Yes') { Start-Work undo "& $(Get-Quoted "$PSScriptRoot\Shift2Fix.ps1") -Action Undo -All -Game $(Get-Quoted $Game)" } }
 function Start-Game { $d = if (Test-Path -LiteralPath "$work\fast\shift2u.exe") { "$work\fast" } else { $Game }; Start-Process powershell.exe -WindowStyle Hidden -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$PSScriptRoot\Tuner.ps1`" -Play -Game `"$d`""; $state.Text = 'Starting the game. In the game, press F9 for the settings window.' }
