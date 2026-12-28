@@ -41,4 +41,11 @@ if ($Play -and !(Get-Process shift2u -ErrorAction SilentlyContinue)) {
 }
 # One tuner at a time: a second copy could not use the keys. Checked after the game is started, so Play.bat still starts it.
 $first = $false; $lock = New-Object Threading.Mutex $true, 'Local\Shift2FixTuner', ([ref]$first); if (!$first) { return }
-$form = New-Object TunerForm ([CamBase[]]$cams), "$dir\tuner.txt", $display, ([bool]$Play); $form.Buttons = $slots; $form.Vulkan = Test-Path -LiteralPath "$Game\d3d9.dll"; [Windows.Forms.Application]::Run($form)
+$realGame = $Game.TrimEnd('\')
+$pak = Get-Item -LiteralPath "$realGame\Pakfiles" -Force -ErrorAction SilentlyContinue
+if ($pak -and ($pak.Attributes -band [IO.FileAttributes]::ReparsePoint) -and $pak.Target) {
+    $realGame = Split-Path ($pak.Target | Select-Object -First 1)
+} elseif ($realGame -ieq "$PSScriptRoot\work\fast") {
+    $f = Find-Game; if ($f) { $realGame = $f.TrimEnd('\') }
+}
+$form = New-Object TunerForm ([CamBase[]]$cams), "$dir\tuner.txt", $display, ([bool]$Play); $form.Buttons = $slots; $form.Vulkan = Test-Path -LiteralPath "$Game\d3d9.dll"; $form.InitDriving($realGame, "$PSScriptRoot\Shift2Fix.ps1", $dir); [Windows.Forms.Application]::Run($form)

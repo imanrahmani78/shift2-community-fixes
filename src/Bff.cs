@@ -31,6 +31,49 @@ public class Lzx {
     while(op<u){ if(p+2>e) throw new Exception("out of data at "+op); int us=32768, cs; if(d[p]==0xFF){ us=d[p+1]<<8|d[p+2]; cs=d[p+3]<<8|d[p+4]; p+=5; } else { cs=d[p]<<8|d[p+1]; p+=2; }
       ip=p; end=p+cs; bl=0; Frame(Math.Min(us,u-op)); p+=cs; } return o; }
 }
+// The opposite of Lzx: packs data the way the game's own files are packed. One LZX block per 32 KB chunk, 128 KB window. Returns null if the data does not get smaller.
+public class LzxPack {
+  const int Chunk=32768, Far=131072-3, Depth=48; static readonly int[] Bas=new int[34], Ex=new int[34]; static readonly byte[] SlotOf=new byte[131073];
+  static LzxPack(){ int b=0; for(int i=0;i<34;i++){ Ex[i]=i<4?0:i/2-1; Bas[i]=b; for(int k=0;k<(1<<Ex[i])&&b+k<SlotOf.Length;k++) SlotOf[b+k]=(byte)i; b+=1<<Ex[i]; } }
+  MemoryStream ms=new MemoryStream(); uint acc; int nb;
+  void Put(int v,int n){ while(n-->0){ acc=acc<<1|(uint)((v>>n)&1); if(++nb==16) Word(); } }
+  void Word(){ ms.WriteByte((byte)acc); ms.WriteByte((byte)(acc>>8)); acc=0; nb=0; }
+  void Flush(){ if(nb>0){ acc<<=16-nb; Word(); } }
+  // Code lengths no longer than max. Always at least two codes, so every table is complete.
+  static byte[] Lens(int[] freq,int max){ int n=freq.Length; var f=(int[])freq.Clone(); int used=0; foreach(int x in f) if(x>0) used++; for(int i=0;used<2;i++) if(f[i]==0){ f[i]=1; used++; }
+    while(true){ var w=new long[2*n]; var par=new int[2*n]; var live=new List<int>(); for(int i=0;i<n;i++) if(f[i]>0){ w[i]=f[i]; live.Add(i); } int next=n;
+      while(live.Count>1){ int a=0; for(int i=1;i<live.Count;i++) if(w[live[i]]<w[live[a]]) a=i; int x=live[a]; live[a]=live[live.Count-1]; live.RemoveAt(live.Count-1); int b=0; for(int i=1;i<live.Count;i++) if(w[live[i]]<w[live[b]]) b=i; int y=live[b]; w[next]=w[x]+w[y]; par[x]=par[y]=next; live[b]=next++; }
+      int root=next-1, top=0; var o=new byte[n]; for(int i=0;i<n;i++) if(f[i]>0){ int d=0; for(int q=i;q!=root;q=par[q]) d++; o[i]=(byte)Math.Min(d,255); top=Math.Max(top,d); } if(top<=max) return o; for(int i=0;i<n;i++) if(f[i]>0) f[i]=(f[i]+1)/2; } }
+  static int[] Codes(byte[] l){ var c=new int[l.Length]; int code=0; for(int n=1;n<=16;n++){ for(int i=0;i<l.Length;i++) if(l[i]==n) c[i]=code++; code<<=1; } return c; }
+  // A table is sent as the difference to the one before
+  void Table(byte[] old,byte[] neu,int a,int b){ var sy=new List<int[]>(); var fr=new int[20];
+    for(int x=a;x<b;){ int run=1; while(x+run<b&&neu[x+run]==neu[x]) run++; if(neu[x]==0&&run>=20){ run=Math.Min(run,51); sy.Add(new[]{18,run-20,5,-1}); fr[18]++; x+=run; } else if(neu[x]==0&&run>=4){ run=Math.Min(run,19); sy.Add(new[]{17,run-4,4,-1}); fr[17]++; x+=run; }
+      else { int d=(old[x]-neu[x]+17)%17; fr[d]++; if(run>=4){ run=Math.Min(run,5); sy.Add(new[]{19,run-4,1,d}); fr[19]++; x+=run; } else { sy.Add(new[]{d,0,0,-1}); x++; } } }
+    var l=Lens(fr,15); var c=Codes(l); for(int i=0;i<20;i++) Put(l[i],4); foreach(var q in sy){ Put(c[q[0]],l[q[0]]); Put(q[1],q[2]); if(q[3]>=0) Put(c[q[3]],l[q[3]]); } Array.Copy(neu,a,old,a,b-a); }
+  static void Cost(int[] c,byte[] l){ for(int i=0;i<c.Length;i++) c[i]=l[i]==0?14:l[i]; }
+  public static byte[] Pack(byte[] s){ return new LzxPack().Go(s); }
+  byte[] Go(byte[] s){ int n=s.Length; var o=new MemoryStream(); var head=new int[65536]; for(int i=0;i<head.Length;i++) head[i]=-1; var prev=new int[n]; int R0=1,R1=1,R2=1; byte[] oml=new byte[528], oll=new byte[249];
+    int[] cm=new int[528], cl=new int[249], ca=new int[8]; for(int i=0;i<528;i++) cm[i]=i<256?8:9; for(int i=0;i<249;i++) cl[i]=7; for(int i=0;i<8;i++) ca[i]=3;
+    int[] cost=new int[Chunk+1], fl=new int[Chunk+1], fo=new int[Chunk+1], r0=new int[Chunk+1], r1=new int[Chunk+1], r2=new int[Chunk+1], at=new int[Chunk+1];
+    for(int a=0;a<n;a+=Chunk){ int m=Math.Min(Chunk,n-a), b=a+m; var ln=new List<int>(); var of=new List<int>();
+      for(int i=a;i<b;i++){ at[i-a]=ln.Count; if(i+2>=n) continue; int h=((s[i]|s[i+1]<<8|s[i+2]<<16)*0x9E5F31)>>8&65535, lim=Math.Min(257,b-i), best=2, c=head[h]; prev[i]=c; head[h]=i;
+        for(int d=0;d<Depth&&c>=0&&i-c<=Far&&best<lim;d++,c=prev[c]){ if(s[c+best]!=s[i+best]) continue; int l=0; while(l<lim&&s[c+l]==s[i+l]) l++; if(l>best){ best=l; ln.Add(l); of.Add(i-c); } } } at[m]=ln.Count;
+      byte[] ml=null,ll=null,al=null; var tl=new List<int>(); var to=new List<int>(); long aligned=0;
+      for(int pass=0;pass<3;pass++){ for(int i=1;i<=m;i++) cost[i]=int.MaxValue; cost[0]=0; r0[0]=R0; r1[0]=R1; r2[0]=R2;
+        for(int i=0;i<m;i++){ int k=cost[i]; if(k+cm[s[a+i]]<cost[i+1]){ cost[i+1]=k+cm[s[a+i]]; fl[i+1]=1; fo[i+1]=-1; r0[i+1]=r0[i]; r1[i+1]=r1[i]; r2[i+1]=r2[i]; }
+          int lim=Math.Min(257,m-i); for(int q=0;q<3;q++){ int off=q==0?r0[i]:q==1?r1[i]:r2[i]; if(off>a+i) continue; int l=0, p=a+i; while(l<lim&&s[p+l]==s[p+l-off]) l++;
+            for(int z=l>=64?l:2;z<=l;z++){ int w=k+cm[256+q*8+Math.Min(z-2,7)]+(z>=9?cl[z-9]:0); if(w<cost[i+z]) Step(i,z,q,w,q==0?r0[i]:off,q==0?r1[i]:q==1?r0[i]:r1[i],q==2?r0[i]:r2[i],cost,fl,fo,r0,r1,r2); } }
+          int from=3; for(int j=at[i];j<at[i+1];j++){ int l=ln[j], off=of[j], v=off+2, t=SlotOf[v], x=Ex[t]; int w0=k+(x>=3?x-3+ca[(v-Bas[t])&7]:x); if(l>=64) from=l; for(int z=from;z<=l;z++){ int w=w0+cm[256+t*8+Math.Min(z-2,7)]+(z>=9?cl[z-9]:0); if(w<cost[i+z]) Step(i,z,v,w,off,r0[i],r1[i],cost,fl,fo,r0,r1,r2); } from=l+1; } }
+        tl.Clear(); to.Clear(); for(int i=m;i>0;i-=fl[i]){ tl.Add(fl[i]); to.Add(fo[i]); } tl.Reverse(); to.Reverse();
+        int[] fm=new int[528], ff=new int[249], fa=new int[8]; int pos=a; for(int i=0;i<tl.Count;i++){ int l=tl[i], v=to[i]; if(v<0) fm[s[pos]]++; else { int t=SlotOf[v]; fm[256+t*8+Math.Min(l-2,7)]++; if(l>=9) ff[l-9]++; if(Ex[t]>=3) fa[(v-Bas[t])&7]++; } pos+=l; }
+        ml=Lens(fm,16); ll=Lens(ff,16); al=Lens(fa,7); Cost(cm,ml); Cost(cl,ll); aligned=-24; for(int i=0;i<8;i++) aligned+=fa[i]*(3-al[i]); for(int i=0;i<8;i++) ca[i]=aligned<=0?3:al[i]==0?7:al[i]; }
+      ms.SetLength(0); if(a==0) Put(0,1); bool two=aligned>0; Put(two?2:1,3); Put(m>>8,16); Put(m&255,8); if(two) for(int i=0;i<8;i++) Put(al[i],3); Table(oml,ml,0,256); Table(oml,ml,256,528); Table(oll,ll,0,249);
+      int[] kc=Codes(ml), kl=Codes(ll), ka=Codes(al); int at2=a; for(int i=0;i<tl.Count;i++){ int l=tl[i], v=to[i]; if(v<0) Put(kc[s[at2]],ml[s[at2]]); else { int t=SlotOf[v], y=256+t*8+Math.Min(l-2,7); Put(kc[y],ml[y]); if(l>=9) Put(kl[l-9],ll[l-9]); int g=v-Bas[t], x=Ex[t]; if(two&&x>=3){ Put(g>>3,x-3); Put(ka[g&7],al[g&7]); } else Put(g,x); } at2+=l; }
+      Flush(); R0=r0[m]; R1=r1[m]; R2=r2[m]; int size=(int)ms.Length; if(size>=Chunk) return null;
+      if(m<Chunk){ o.WriteByte(255); o.WriteByte((byte)(m>>8)); o.WriteByte((byte)m); } o.WriteByte((byte)(size>>8)); o.WriteByte((byte)size); ms.WriteTo(o); }
+    o.Write(new byte[5],0,5); return o.Length<n?o.ToArray():null; }
+  static void Step(int i,int z,int v,int w,int a,int b,int c,int[] cost,int[] fl,int[] fo,int[] r0,int[] r1,int[] r2){ cost[i+z]=w; fl[i+z]=z; fo[i+z]=v; r0[i+z]=a; r1[i+z]=b; r2[i+z]=c; }
+}
 public class Ent { public int Index; public byte[] Hash; public long Off; public int C,U; public byte Type; public uint Crc; public string Ext, Name; public int TocPos; }
 public static class Bff {
   public static List<Ent> List(byte[] d){ int n=BitConverter.ToInt32(d,8), x118=BitConverter.ToInt32(d,0x118), x120=BitConverter.ToInt32(d,0x120); var r=new List<Ent>(); int nb=0x438+x118; int first=nb+16*n; long mn=long.MaxValue; for(int i=0;i<n&&x120>0x308;i++) mn=Math.Min(mn,BitConverter.ToInt64(d,nb+16*i));

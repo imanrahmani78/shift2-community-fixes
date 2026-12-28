@@ -68,6 +68,7 @@ DXVK 3.2.1 (both from their GitHub releases). The model and DXVK are checked aga
 | `Shift2Fix.ps1` | Builds, installs, undoes, shows status |
 | `fixes.psd1` | Every value and which pack it belongs to. Most changes only need this file |
 | `Fast.ps1` | DXVK + 4 GB copy in `work\fast` |
+| `START HERE.bat`, `Window.ps1`, `src/Read-Progress.ps1` | Setup window for people. Runs `Setup.ps1 -Yes` with the chosen options and reads its output, so keep the `== title` and `shard n: a/b after Ns` lines as they are |
 | `src/LiveButtons.cs` | Keyboard or Xbox prompts by last used device. Moves the picture position of menu buttons in memory. `Keys` and `KeyTags` in `fixes.psd1` list the slots; tags and the element marker belong to program version 1.02 |
 | `Tuner.ps1`, `src/Tuner.cs` | Borderless window and live camera tuner. Changes the running game's memory, never its files |
 | `ai/Upscale.ps1`, `upscale.py`, `repaint.py` | AI pictures for menus, HUD, dials; real flags and track logos |
@@ -83,7 +84,7 @@ DXVK 3.2.1 (both from their GitHub releases). The model and DXVK are checked aga
 - Loose files beside the packs are ignored while the packs exist.
 - Building always starts from the backups in `work\originals`, never from an already changed pack.
 - `DirPaks.toc`, `GuiPaks.toc` and `VehicleLiveries.toc` repeat the file lists of some packs and must match them. Only one part may own each of these files (`Index` in `fixes.psd1`).
-- Career posters must stay at their original size. Enlarged, they freeze the game while loading.
+- Packs with group lists must update their group sizes and stay under the game's 16 MB loading buffer (see docs/FORMAT.md). Enlarged career posters previously froze until group sizes and LZX compression were fixed.
 - The game is a 32-bit program: 2 GB of memory by default, 4 GB at most. Larger pictures use that up. Measure before enlarging more.
 - With Windows scaling above 100%, the game runs at a lower resolution and looks blurry unless it is started with `__COMPAT_LAYER=HighDpiAware`. `Tuner.ps1 -Play` does this.
 - Shine, bump and mask maps (`_spec`, `_nm` and similar) are never enlarged with AI. Only colour pictures are.

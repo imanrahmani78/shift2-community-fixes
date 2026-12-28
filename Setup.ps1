@@ -1,14 +1,16 @@
-﻿<#
+<#
 One-step setup: checks the PC, downloads what is missing, builds the improved files from your own game and installs them with backups.
   .\Setup.ps1                  asks what you want
   .\Setup.ps1 -Mode Basic      the fixes with the built-in sharpening filter. A few minutes, no downloads
   .\Setup.ps1 -Mode HD         plus AI pictures for menus, HUD, dials, cars, interiors and drivers. Allow about an hour, or several on a slower PC
   .\Setup.ps1 -Mode Full       plus tracks and liveries. Allow several hours
   .\Setup.ps1 -Check           only shows what is there and what is missing
+Add -Options colour,sound for the extra options, -Shortcut for a desktop icon. For buttons instead of commands, use "START HERE.bat".
 Add -Fast for the DXVK + 4 GB version (see Fast.ps1), -Yes to answer yes to every question. Safe to run again: finished pictures are kept.
 No special graphics card is needed.
 #>
-param([ValidateSet('Basic','HD','Full')][string]$Mode, [string]$Game, [switch]$Fast, [switch]$Yes, [switch]$Check, [switch]$NoInstall, [int]$Limit)
+param([ValidateSet('Basic','HD','Full')][string]$Mode, [string]$Game, [switch]$Fast, [switch]$Yes, [switch]$Check, [switch]$NoInstall, [int]$Limit,
+      [ValidateSet('none','colour','sound','rivals','carfixes','driving')][string[]]$Options = 'none', [switch]$Shortcut)
 $ErrorActionPreference = 'Stop'; . "$PSScriptRoot\src\Find-Game.ps1"; . "$PSScriptRoot\src\Find-Python.ps1"
 function Confirm-Step([string]$q) { if ($Yes) { return $true }; (Read-Host "$q [y/n]") -match '^\s*y' }
 # Each step runs on its own, so a failure stops the setup before anything is installed
@@ -17,6 +19,7 @@ function Invoke-Step([string]$title, [string]$file, [string]$with) {
     & powershell -NoProfile -ExecutionPolicy Bypass -Command "& '$("$PSScriptRoot\$file" -replace "'","''")' $with; if (`$null -ne `$LASTEXITCODE) { exit `$LASTEXITCODE }"; if ($LASTEXITCODE) { throw "$title did not finish. See the messages above; you can run Setup again to continue." } }
 try {
     if ($PSVersionTable.PSVersion.Major -ne 5) { throw 'Please run this in Windows PowerShell 5.1 (powershell.exe), or double-click Setup.bat.' }
+    if ($Options -contains 'carfixes' -and $Options -contains 'driving') { throw 'Choose either carfixes or driving, not both.' }
     if (!$Game) { $Game = Find-Game }; if (!$Game -or !(Test-Path -LiteralPath "$Game\Pakfiles\MenuTextures.bff")) { throw 'Shift 2 not found. Add -Game "C:\path\to\the game".' }; $Game = $Game.TrimEnd('\')
     $free = [int]((New-Object IO.DriveInfo ([IO.Path]::GetPathRoot($PSScriptRoot))).AvailableFreeSpace / 1GB); $python = Find-Python; $ready = (Test-Path -LiteralPath "$PSScriptRoot\work\ai\venv\Scripts\python.exe") -and (Test-Path -LiteralPath "$PSScriptRoot\work\ai\models\realesr-general-x4v3.pth")
     "Game:        $Game"; "Free space:  $free GB"; "Python:      $(if ($python) { $python } else { 'not found (needed for HD and Full)' })"; "AI tools:    $(if ($ready) { 'installed' } else { 'not installed yet' })"
@@ -41,6 +44,7 @@ try {
         Invoke-Step "Cars$(if ($Mode -eq 'Full') { ', tracks and liveries' })" 'ai\Upscale3D.ps1' "$g -Part $p3$(if ($Limit) { " -Limit $Limit" })" }
     if ($Fast) { Invoke-Step 'Faster version' 'Fast.ps1' $g }
     if ($NoInstall) { Invoke-Step 'Building, without installing' 'Shift2Fix.ps1' "-Action Build -Part $parts $g"; "`nBuilt in work\new. Nothing was installed."; exit 0 }
-    Invoke-Step 'Building and installing (Windows asks for permission)' 'Shift2Fix.ps1' "-Action Install -Part $parts $g"
+    Invoke-Step 'Building and installing (Windows asks for permission)' 'Shift2Fix.ps1' "-Action Install -Part $parts -Then $($Options -join ',') $g"
+    if ($Shortcut) { Invoke-Step 'Desktop icon' 'Shortcut.ps1' $g }
     "`nDone. Start the game as usual, or with Play.bat$(if ($Fast) { ' or PlayFast.bat' }). Undo.bat puts everything back. Keep the work folder: it holds your original files."; exit 0
 } catch { Write-Host "`n$($_.Exception.Message)" -ForegroundColor Yellow; exit 1 }

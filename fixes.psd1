@@ -43,7 +43,7 @@
         # Detailed car models stay visible further away
         cars = @{ 'Vehicles\vehiclespersistent.bff' = @{ 'vehicles\cars.lod' = 'cardetail', 0 } }
         # '*' means every picture in the pack.
-        # Do not add GUICAREERPOSTERS: enlarged 2x it freezes the game while loading (it stops after about 16 MB).
+        # GUICAREERPOSTERS is kept out of the default menuart pass; enlarged packs must keep each group under the game's 16 MB loading buffer (see docs/FORMAT.md).
         menuart = @{
             'GUITRACKLOGOS.bff' = @{ '*' = 3, 1.6 };         'GUITRACKMAPS_SMALL.bff' = @{ '*' = 3, 1.6 }
             'GUIMANUFACTURERLOGO_BIG.bff' = @{ '*' = 2, 1.6 }; 'GUIMANUFACTURERLOGOS.bff' = @{ '*' = 3, 1.6 }
@@ -106,7 +106,7 @@
         '1,2' = 'D7A241F5'; '2,2' = 'FAF607D2'; '3,2' = '162465F5'; '4,2' = '8C4A802A'; '5,2' = '85A34635'; '8,2' = 'C9ACD1A5'; '9,2' = 'E43319CE'; '0,3' = 'DE304A32'
         '2,3' = '29D6521D'; '6,3' = '99FFC173'; '7,3' = '6E5796A8'; '8,3' = 'C37E4050'; '0,4' = '12FF0563'; '1,4' = '236449F7'; '2,4' = 'AF66114E'; '3,4' = '46794805'
     }
-    Options = 'colour', 'sound', 'rivals'
+    Options = 'colour', 'sound', 'rivals', 'carfixes', 'driving'
     # Picture drawn before the HUD with the game's own 'greyscale + contrast' filter, which it never switches on.
     # Contrast: 0 = off, 0.82 = strongest the game uses (crushes shadows). Greyscale below 0 makes colours richer, -0.1 = 10%.
     Colour = @{ Contrast = '0.25'; Greyscale = '-0.10' }
