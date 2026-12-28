@@ -6,7 +6,7 @@ Sharper menus and HUD, thicker tyre smoke and more responsive gamepad steering f
 **This project contains no game files.** The tool reads your own installed copy, builds the improved files on your
 PC and keeps a backup of every original. Please don't upload the generated packs: they contain EA's artwork.
 
-> Status: early. The menus, HUD, smoke and menu art have been played briefly on one PC (EA edition, 4K). The `prompts` part has not been tested in the game yet.
+> Status: early. Played briefly on one PC (EA edition, 4K). Steam and disc editions are untested.
 
 ## What it changes
 
