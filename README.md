@@ -8,6 +8,18 @@ PC and keeps a backup of every original. Please don't upload the generated packs
 
 > Status: early. Played briefly on one PC (EA edition, 4K). Steam and disc editions are untested.
 
+## Base: NFS Shift 2 "Patch 1.2" by Kore
+
+This project was built and tested on top of [NFS Shift 2 "Patch 1.2"](https://nfsmods.xyz/mod/4128) by **Kore**, a large community overhaul of car
+physics, upgrades and AI. All credit for that patch goes to Kore and its contributors.
+
+- [Download Patch 1.2 directly (.rar, 42 MB)](https://nfsmods.xyz/uploads/mods/4128/5abbe1-0C%20Need%20For%20Speed%20Shift%202%20Patch%201.2.rar)
+- [Mod page](https://nfsmods.xyz/mod/4128), for newer versions and its installation instructions
+
+The patch is not included here, and none of the packs this tool changes come from it. Its page says it needs the
+[Unofficial Community Patch](https://github.com/ermo/s2u_ucp/wiki), which unpacks the game. These fixes were tested on a game that
+still uses the original packs, **not** on an unpacked one, where some of them may have no effect.
+
 ## What it changes
 
 | Part | Change |
