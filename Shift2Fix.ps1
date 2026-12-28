@@ -1,17 +1,18 @@
 ﻿<#
 Shift 2 Unleashed community fixes. Builds improved files from YOUR copy of the game, then installs them.
   .\Shift2Fix.ps1 -Action Install                 build and install everything
-  .\Shift2Fix.ps1 -Action Install -Part hud       one part: menus, menuart, prompts, hud, view, cars, effects or controller
+  .\Shift2Fix.ps1 -Action Install -Part hud       one part: menus, menuart, prompts, hud, view, cars, contact, effects or controller
   .\Shift2Fix.ps1 -Action Undo                    put the original files back
   .\Shift2Fix.ps1 -Action Status                  show what is installed
 #>
 param([ValidateSet('Build','Install','Undo','Status')][string]$Action = 'Status',
-      [ValidateSet('menus','menuart','prompts','hud','view','cars','effects','controller')][string[]]$Part = @('menus','menuart','prompts','hud','view','cars','effects','controller'),
+      [ValidateSet('menus','menuart','prompts','hud','view','cars','contact','effects','controller')][string[]]$Part = @('menus','menuart','prompts','hud','view','cars','contact','effects','controller'),
       [string]$Game, [string]$Work = (Join-Path $PSScriptRoot 'work'), [switch]$Elevated)
 $ErrorActionPreference = 'Stop'
 $padRel = 'ControllerDefaults\PC\vehicleset_pc_custom_pad.xml'
 $latin = [Text.Encoding]::GetEncoding(28591); $inv = [Globalization.CultureInfo]::InvariantCulture
 $fix = Import-PowerShellDataFile (Join-Path $PSScriptRoot 'fixes.psd1')
+$fix.Textures.contact = @{}; foreach ($c in $fix.Contact) { $fix.Textures.contact["Vehicles\$c.bff"] = @{ 'vehicles\physics\chassis\*.cdf' = 'contact', 0 } }
 $new = Join-Path $Work 'new'; $old = Join-Path $Work 'originals'; $logFile = Join-Path $Work 'log.txt'
 New-Item -ItemType Directory $Work -Force | Out-Null
 function Say($m) { Write-Host $m; Add-Content -LiteralPath $logFile -Value "$(Get-Date -Format s) $m" -Encoding UTF8 }
@@ -53,6 +54,10 @@ function Edit-Smoke([string]$t) {
 # Changes single attribute values and leaves the rest of the file as it is
 function Edit-Settings([string]$t, $rules) {
     foreach ($k in $rules.Keys) {
+        if ($k -match '^(\w+) : (\w+)$') {
+            $prop = $Matches[2]; $from = $t.IndexOf("<prop name=`"Name`" data=`"$($Matches[1])`""); if ($from -lt 0) { throw "Block not found: $k" }
+            $m = [regex]::Matches($t.Substring($from, $t.IndexOf('</data>', $from) - $from), "<prop name=`"$prop`" data=`"([^`"]*)`""); if ($m.Count -ne 1) { throw "Expected one setting: $k" }
+            $g = $m[0].Groups[1]; $t = $t.Remove($from + $g.Index, $g.Length).Insert($from + $g.Index, $rules[$k]); continue }
         if ($k -notmatch '^(?:(\w+) > )?(\w+)@(\w+)$') { throw "Bad setting name: $k" }
         $view, $el, $at = $Matches[1], $Matches[2], $Matches[3]; $from = 0; $to = $t.Length
         if ($view) { $from = $t.IndexOf("<view name=`"$view`">"); if ($from -lt 0) { throw "View not found: $view" }; $to = $t.IndexOf('</view>', $from) }
@@ -82,7 +87,7 @@ function Build-Part($p) {
         if ($lg) { $lb = [IO.File]::ReadAllBytes((Get-Source "Pakfiles\$($lg.From)")); foreach ($e in [Bff]::List($lb)) { $big[[IO.Path]::GetFileName($e.Name)] = $e } }
         foreach ($n in $fix.Textures[$p][$pk].Keys) {
             $scale, $sharp = $fix.Textures[$p][$pk][$n]
-            $hit = @($es | Where-Object { if ($n -eq '*') { $_.Ext -eq 'dds' } else { $_.Name -eq $n } })
+            $hit = @($es | Where-Object { if ($n -eq '*') { $_.Ext -eq 'dds' } else { $_.Name -like $n } })
             if (!$hit -or ($n -ne '*' -and $hit.Count -ne 1)) { throw "$pk does not contain $n. Different game version?" }
             foreach ($e in $hit) {
                 $x = [Bff]::Get($src, $e); $made = $null; $l = $big[[IO.Path]::GetFileName($e.Name)]
@@ -92,6 +97,7 @@ function Build-Part($p) {
                     'buttons' { , [Prompts]::Sheet($x, $sharp, "$PSScriptRoot\assets\xbox", $fix.Buttons) }
                     'bootbuttons' { , [Prompts]::Sheet($x, $sharp, "$PSScriptRoot\assets\xbox", ($fix.Buttons + $fix.BootButtons)) }
                     'settings'  { $a = $latin.GetString($x); $b = Edit-Settings $a $fix.Settings[$n]; [void][xml]$b.Substring($b.IndexOf('<')); , $latin.GetBytes($b) }
+                    'contact'   { $a = $latin.GetString($x); $rx = '(?m)^(\s*FeelerFlags=)1(?=\s)'; if ([regex]::Matches($a, $rx).Count -ne 1) { throw "$pk : collision setting not as expected" }; , $latin.GetBytes([regex]::Replace($a, $rx, '${1}0')) }
                     'cardetail' { $a = $latin.GetString($x); $b = Edit-CarDetail $a; if ($a -ceq $b) { throw "No car distances found in $n" }; [void][xml]$b.Substring($b.IndexOf('<')); , $latin.GetBytes($b) }
                     'text'    { , [Prompts]::Text($x, $sharp) }
                     'widths'  { , [Prompts]::Widths($x, $sharp) }

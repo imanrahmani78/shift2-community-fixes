@@ -6,7 +6,7 @@ Sharper menus and HUD, thicker tyre smoke and more responsive gamepad steering f
 **This project contains no game files.** The tool reads your own installed copy, builds the improved files on your
 PC and keeps a backup of every original. Please don't upload the generated packs: they contain EA's artwork.
 
-> Status: early. Played briefly on one PC (EA edition, 4K). Steam and disc editions are untested.
+> Status: early. Played briefly on one PC (EA edition, 4K). The `contact` part and calmer helmet view have not been tested in the game yet. Steam and disc editions are untested.
 
 ## What it changes
 
@@ -15,9 +15,10 @@ PC and keeps a backup of every original. Please don't upload the generated packs
 | `menus` | Icons, new button prompts, flags enlarged 4x; upgrade pictures, car pictures and series logos 2x |
 | `menuart` | Track-select pictures and small manufacturer logos rebuilt from larger versions already in the game. Track and big manufacturer logos, badges, car, wheel and mode pictures enlarged 2x to 4x. Posters stay original: enlarged career posters freeze the game while loading |
 | `prompts` | Xbox Series button icons instead of Xbox 360 ones, crisper text edges and corrected letter spacing. `menus`, `menuart`, `hud` and `view` hold copies of the same buttons and fonts, so install them together |
-| `view` | No blur near the car at speed, less blur in helmet view and after crashes. Reflections reach 400 m instead of 100 m; mirrors, reflections and wet roads show more detailed models. Also holds the in-race buttons and text |
+| `view` | No blur near the car at speed, less blur in helmet view and after crashes. Head movement in helmet view cut by more than half. Reflections reach 400 m instead of 100 m; mirrors, reflections and wet roads show more detailed models. Also holds the in-race buttons and text |
 | `cars` | Detailed car models stay visible to 100 m instead of about 10 m, and wheels no longer disappear at about 60 m. Costs performance with many cars |
 | `hud` | HUD icons, start lights, telemetry and three gauge sets (generic, Nissan GT-R, VW Scirocco) enlarged 4x |
+| `contact` | 42 cars use a collision setting that can make cars stick together on contact. They now use the same value as the other 81 |
 | `effects` | Tyre smoke: 1.5x particles, 1.4x emission rate, 1.3x life, 1.25x opacity. Sharper smoke, dust, spark and tarmac skid textures. The cockpit drift smoke settings are unchanged |
 | `controller` | "Custom" gamepad preset: steering dampening off, stick deadzone 32.5% to 10%, higher sensitivity, less steering reduction at speed |
 
@@ -57,7 +58,7 @@ The pack format is described in [docs/FORMAT.md](docs/FORMAT.md).
 ## Credits and licence
 
 The [Unofficial Community Patch](https://github.com/ermo/s2u_ucp) and its extraction script helped confirm the pack
-format. The code here is a separate implementation, under the [MIT licence](LICENSE).
+format, and its changelog pointed to the collision setting. The code here is a separate implementation, under the [MIT licence](LICENSE).
 
 Button icons are based on [Xbox Series Button Icons and Controls](https://zacksly.itch.io) by Zacksly, licensed under
 [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). The tool tints and resizes them and adds a dark background.

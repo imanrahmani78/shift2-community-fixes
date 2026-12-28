@@ -63,6 +63,8 @@ $ast = [Management.Automation.Language.Parser]::ParseFile("$root\Shift2Fix.ps1",
 $ast.FindAll({ param($a) $a -is [Management.Automation.Language.FunctionDefinitionAst] -and $a.Name -in 'Edit-Settings','Edit-CarDetail' }, $true) | ForEach-Object { . ([scriptblock]::Create($_.Extent.Text)) }
 $inv = [Globalization.CultureInfo]::InvariantCulture; $fix = $cfg
 Assert 'only the named view changes' ((Edit-Settings '<v><view name="a"><range value="1" /></view><view name="b"><range value="1" /></view></v>' @{ 'b > range@value' = '9' }) -ceq '<v><view name="a"><range value="1" /></view><view name="b"><range value="9" /></view></v>')
+Assert 'only the named block changes' ((Edit-Settings '<d><prop name="Name" data="A" /><prop name="S" data="1" /></data><prop name="Name" data="B" /><prop name="S" data="1" /></data>' @{ 'B : S' = '9' }) -ceq '<d><prop name="Name" data="A" /><prop name="S" data="1" /></data><prop name="Name" data="B" /><prop name="S" data="9" /></data>')
+Assert 'contact list has no repeats' (@($cfg.Contact | Select-Object -Unique).Count -eq 42)
 Assert 'car distances only go up' ((Edit-CarDetail '<ENTRY substring="X" LODA="10.0" LODB="60.0" LODC="500.0" />') -ceq '<ENTRY substring="X" LODA="100.0" LODB="200.0" LODC="500.0" />')
 $icons = @($cfg.Buttons.Values) + @($cfg.BootButtons.Values) | ForEach-Object { "$root\assets\xbox\$(($_ -split '\|')[0]).png" }
 Assert 'every button icon exists' (!($icons | Where-Object { !(Test-Path -LiteralPath $_) }))

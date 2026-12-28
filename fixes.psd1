@@ -23,12 +23,12 @@
         } }
         # New Xbox buttons and sharper text in the remaining packs. MenuTextures, IGPHASEHUD and GUILOADINGTEXTURES hold copies too, see above and below.
         prompts = @{
-            'BOOTFLOW.bff' = @{ 'gui\consolebuttons000.dds' = 'bootbuttons', 2; 'gui\font_block_gothic_16_distance.dds' = 'text', 1.5; 'gui\font_block_gothic_16_distance.bfont' = 'widths', 1024 }
+            'BOOTFLOW.bff' = @{ 'cameras\cameraconfig.xml' = 'settings', 0; 'gui\consolebuttons000.dds' = 'bootbuttons', 2; 'gui\font_block_gothic_16_distance.dds' = 'text', 1.5; 'gui\font_block_gothic_16_distance.bfont' = 'widths', 1024 }
             'MenuSetup.bff' = @{ 'gui\font_block_gothic_16_distance.bfont' = 'widths', 1024; 'gui\font_block_gothic_39_distance.bfont' = 'widths', 1024 }
         }
         # Less blur, better reflections and mirrors. This pack also holds the in-race buttons and text.
         view = @{ 'IGPHASEACTIVATE.bff' = @{
-                'cameras\speeddepthoffield.xml' = 'settings', 0; 'cameras\collisionblur.xml' = 'settings', 0; 'render\viewsettings.xml' = 'settings', 0
+                'cameras\cameraconfig.xml' = 'settings', 0; 'cameras\speeddepthoffield.xml' = 'settings', 0; 'cameras\collisionblur.xml' = 'settings', 0; 'render\viewsettings.xml' = 'settings', 0
                 'gui\consolebuttons000.dds' = 'buttons', 2
                 'gui\font_block_gothic_16_distance.dds' = 'text', 1.5;      'gui\font_block_gothic_39_distance.dds' = 'text', 1.5
                 'gui\font_block_gothic_16_distance.bfont' = 'widths', 1024; 'gui\font_block_gothic_39_distance.bfont' = 'widths', 1024 }
@@ -79,7 +79,10 @@
         '9,2' = 'Left Stick Click|FFFFFF|0.68'; '7,3' = 'Right Stick Click|FFFFFF|0.68'
     }
     # Single values: '[<view name> > ]element@attribute' = new value. Original value in the comment.
+    # '<name> : property' is for files that list <prop name=... data=...> under a named block.
     Settings = @{
+        # Head movement in the helmet view. The normal cockpit view uses 0;0;1.5
+        'cameras\cameraconfig.xml' = @{ 'HelmetCam : HeadPhysicsScale' = '0.8;0.1;1' }   # 2;0.1;2.1 in races
         'cameras\speeddepthoffield.xml' = @{
             'MaxBlur@near_low' = '0.0'            # 0.75  blur near the car at speed
             'MaxBlur@near_high' = '0.0'           # 1.0
@@ -103,6 +106,14 @@
     # Distances in metres where cars switch to simpler models (A, B) and where parts disappear (C). Never lowers an original value.
     CarDetail = @{ LODA = 100; LODB = 200; LODC = 300 }      # original: about 10, 60 and 30-500
     CarDetailOther = @{ LODA = 30; LODB = 60; LODC = 100 }   # small parts, original: 3, 14, 25
+    # Cars that still use the 'box influence' collision setting (FeelerFlags=1), which makes cars stick together on contact.
+    # The other 81 cars already use 0. Found by the Unofficial Community Patch.
+    Contact = 'AC_Cobra_427', 'Alpina_B6_GT3', 'Aston_Martin_DBR9', 'Aston_Martin_DBRS9', 'AUDI_R8', 'AUDI_R8_LMS', 'AUDI_RS4', 'Audi_S4', 'Bentley_Continental',
+        'BMW_Z4_GT3', 'CAMARO', 'CAMARO_DP', 'CHEVROLET_C6Z06', 'Chevrolet_Corvette_1967', 'Chevrolet_Corvette_C6R_GT1', 'Chevrolet_Corvette_GT3',
+        'Dodge_Challenger_RT_1971', 'DODGE_CHALLENGER_SRT8', 'DODGE_CHARGER_RT_69', 'dodge_vipersrt10', 'ford_gt', 'Ford_GT_GT1', 'Ford_GT_GT3',
+        'Ford_Mustang_2010', 'Ford_Mustang_FALKEN', 'Ford_Mustang_RTRX', 'Lamborghini_Gallardo_GT3', 'Lexus_LFA', 'Maserati_MC12', 'Mazda_RX7_FC_Rival',
+        'Mercedes_SL65', 'Mercedes_SLR722', 'MERCEDES_SLR_MOSS', 'Mercedes_SLS', 'Nissan_GT-R_GT1', 'Nissan_GTR', 'Nissan_GTR_Dday', 'Nissan_GTR_SPECV',
+        'Nissan_GTR_SPECV_Rival', 'Scion_tC_TeamNFS', 'SHELBY_GT500_67', 'SHELBY_TERLINGUA'
     # Tyre smoke. The cockpit version is left alone so smoke never blocks the view.
     Smoke = @{
         Pack = 'IGPHASEFX.bff'
