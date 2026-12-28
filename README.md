@@ -60,22 +60,26 @@ To choose parts or point to the game folder:
 
 Needs Windows PowerShell 5.1, which Windows 10 and 11 include. Nothing else is downloaded or installed.
 
-## Live tuning
+## Borderless and live tuning
 
-Double-click `Tuner.bat` to change the helmet and cockpit cameras while you drive: head movement, crash shake, speed shake and field of
-view, with presets. It works on the running game's memory and never changes game files, so restarting the game without it brings back the installed values.
+Double-click `Play.bat` to start the game in borderless fullscreen with the camera tuner ready in the background. The tuner stays hidden
+until you press F9 and closes with the game. It changes the helmet and cockpit cameras while you drive: head movement, crash shake, speed
+shake and field of view, with presets.
 
 | Key | Action |
 |---|---|
 | F6 | Next setting |
 | F7 / F8 | Less / more |
-| F9 | Hide or show the window |
+| F9 | Show or hide the window |
 | F10 | Next preset |
 
-Fullscreen hides other windows. **Borderless** (click it while the game is closed) switches the game to its own windowed mode in its
-`graphicsconfig.xml`, and the tuner then removes the frame and fills the screen. The first version of that file is kept in `work`.
+- The tuner works on the running game's memory and never changes game files. Your last tuner settings are applied each time you use it.
+- The first run of `Play.bat` turns on the game's own windowed mode in `graphicsconfig.xml`; the tuner then removes the frame and fills the screen. The first version of that file is kept in `work`.
+- To go back to fullscreen, close the game, open `Tuner.bat` and click **Borderless: on**.
+- `Tuner.bat` opens only the tuner, for a game that is already running.
+- These settings can't be rows in the game's own menus: each row calls a function inside the EXE, and there is none for the camera.
 
-Camera tuning was confirmed in the game with the EA edition. Borderless has only been tested outside the game so far.
+Camera tuning was confirmed in the game with the EA edition. Borderless and `Play.bat` have only been tested outside the game so far.
 
 ## Good to know
 

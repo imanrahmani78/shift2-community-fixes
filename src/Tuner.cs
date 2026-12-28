@@ -40,7 +40,7 @@ public static class Borderless {
   [DllImport("user32")] static extern bool IsIconic(IntPtr h);
   const int Frame=0x00CF0000; // caption, resize border, system menu, minimise and maximise boxes
   static readonly Encoding Raw=Encoding.GetEncoding(28591);
-  public static bool Fill(IntPtr h,Rectangle to){ if(h==IntPtr.Zero || IsIconic(h)) return false; int s=GetWindowLong(h,-16); if(s==0) return false; RECT r; GetWindowRect(h,out r);
+  public static bool Fill(IntPtr h,Rectangle to){ if(h==IntPtr.Zero || IsIconic(h)) return false; int s=GetWindowLong(h,-16); if(s==0) return false; if(s<0) return true; /* popup window: the game's own fullscreen, leave it alone */ RECT r; GetWindowRect(h,out r);
     if((s&0x00C00000)!=0x00C00000 && r.L==to.X && r.T==to.Y && r.R==to.Right && r.B==to.Bottom) return true;
     SetWindowLong(h,-16,s&~Frame); SetWindowPos(h,new IntPtr(-2),to.X,to.Y,to.Width,to.Height,0x0030); GetWindowRect(h,out r); return r.L==to.X && r.T==to.Y && r.R==to.Right && r.B==to.Bottom; }
   static System.Text.RegularExpressions.Match Setting(string t){ var m=System.Text.RegularExpressions.Regex.Matches(t,"<prop name=\"Windowed\" windowed=\"([01])\" />"); if(m.Count!=1) throw new Exception("Windowed setting not found"); return m[0]; }
@@ -55,11 +55,11 @@ public class TunerForm : Form {
   public static readonly int[] Min={0,0,0,80}, Max={300,200,300,130};
   public static readonly string[] Presets={"Current","Steady","Arcade","Simulation","Lively"};
   public static readonly int[][] PresetValues={ new[]{100,100,100,100}, new[]{40,30,0,100}, new[]{70,60,150,110}, new[]{150,100,120,95}, new[]{250,100,100,100} };
-  readonly CamBase[] cams; readonly string save, display; bool frameless; readonly Button win=new Button(); readonly Label note=new Label(); readonly int[] val={100,100,100,100}; readonly TrackBar[] bar=new TrackBar[4]; readonly Label[] num=new Label[4], nam=new Label[4]; readonly Label state=new Label();
+  readonly CamBase[] cams; readonly string save, display; readonly bool follow; bool frameless, seen; int gone; readonly Button win=new Button(); readonly Label note=new Label(); readonly int[] val={100,100,100,100}; readonly TrackBar[] bar=new TrackBar[4]; readonly Label[] num=new Label[4], nam=new Label[4]; readonly Label state=new Label();
   readonly System.Windows.Forms.Timer timer=new System.Windows.Forms.Timer(); CamTuner tuner; int pid, sel, preset; volatile bool busy; volatile string msg="Looking for the game..."; bool loading;
   protected override CreateParams CreateParams { get { var p=base.CreateParams; p.ExStyle|=0x08000000|0x8; return p; } }
   protected override bool ShowWithoutActivation { get { return true; } }
-  public TunerForm(CamBase[] c,string file,string displayFile){ cams=c; save=file; display=displayFile; try{ frameless=Borderless.IsOn(display); }catch{} Text="Shift 2 live tuning"; TopMost=true; FormBorderStyle=FormBorderStyle.FixedToolWindow; StartPosition=FormStartPosition.Manual; Location=new Point(40,40); BackColor=Color.FromArgb(24,26,30); ForeColor=Color.White; Font=new Font("Segoe UI",11f); AutoSize=true; AutoSizeMode=AutoSizeMode.GrowAndShrink; Padding=new Padding(10); Opacity=0.93;
+  public TunerForm(CamBase[] c,string file,string displayFile,bool withGame){ follow=withGame; cams=c; save=file; display=displayFile; try{ frameless=Borderless.IsOn(display); }catch{} Text="Shift 2 live tuning"; TopMost=true; FormBorderStyle=FormBorderStyle.FixedToolWindow; StartPosition=FormStartPosition.Manual; Location=new Point(40,40); BackColor=Color.FromArgb(24,26,30); ForeColor=Color.White; Font=new Font("Segoe UI",11f); AutoSize=true; AutoSizeMode=AutoSizeMode.GrowAndShrink; Padding=new Padding(10); Opacity=0.93;
     var t=new TableLayoutPanel{AutoSize=true,ColumnCount=3,Dock=DockStyle.Fill}; int em=Font.Height;
     for(int i=0;i<4;i++){ int n=i; nam[i]=new Label{AutoSize=true,Anchor=AnchorStyles.Left}; bar[i]=new TrackBar{Minimum=Min[i],Maximum=Max[i],Value=100,TickStyle=TickStyle.None,Width=em*13,LargeChange=10,SmallChange=5}; num[i]=new Label{AutoSize=true,Anchor=AnchorStyles.Right,MinimumSize=new Size(em*3,0),TextAlign=ContentAlignment.MiddleRight};
       bar[i].ValueChanged+=delegate{ if(loading) return; sel=n; preset=-1; val[n]=bar[n].Value; Changed(); }; t.Controls.Add(nam[i],0,i); t.Controls.Add(bar[i],1,i); t.Controls.Add(num[i],2,i); }
@@ -69,7 +69,7 @@ public class TunerForm : Form {
     win.AutoSize=true; win.FlatStyle=FlatStyle.Flat; win.Click+=delegate{ ToggleBorderless(); }; note.AutoSize=true; note.Anchor=AnchorStyles.Left; note.ForeColor=Color.Silver; t.Controls.Add(win,0,7); t.Controls.Add(note,1,7); t.SetColumnSpan(note,2); note.Text="Shows this window over the game"; Controls.Add(t);
     try{ if(File.Exists(save)){ var p=File.ReadAllText(save).Split(','); for(int i=0;i<4;i++) val[i]=Math.Max(Min[i],Math.Min(Max[i],int.Parse(p[i]))); preset=Array.FindIndex(PresetValues,delegate(int[] q){ for(int i=0;i<4;i++) if(q[i]!=val[i]) return false; return true; }); } }catch{ for(int i=0;i<4;i++) val[i]=100; preset=0; }
     Show2(); timer.Interval=1000; timer.Tick+=delegate{ Tick(); }; }
-  protected override void OnShown(EventArgs e){ base.OnShown(e); string bad=""; for(int i=0;i<5;i++) if(!RegisterHotKey(Handle,i+1,i==1||i==2?0u:0x4000u,(uint)(0x75+i))) bad+=" F"+(6+i); if(bad!="") Text+=" (keys in use elsewhere:"+bad+")"; timer.Start(); }
+  protected override void OnShown(EventArgs e){ base.OnShown(e); string bad=""; for(int i=0;i<5;i++) if(!RegisterHotKey(Handle,i+1,i==1||i==2?0u:0x4000u,(uint)(0x75+i))) bad+=" F"+(6+i); if(bad!="") Text+=" (keys in use elsewhere:"+bad+")"; timer.Start(); if(follow) BeginInvoke((MethodInvoker)Hide); }
   protected override void OnFormClosed(FormClosedEventArgs e){ timer.Stop(); for(int i=1;i<=5;i++) UnregisterHotKey(Handle,i); if(tuner!=null && !busy) tuner.Dispose(); base.OnFormClosed(e); }
   protected override void WndProc(ref Message m){ if(m.Msg==0x312) Key(m.WParam.ToInt32()); base.WndProc(ref m); }
   public void Key(int id){ if(id==1){ sel=(sel+1)%4; Show2(); } else if(id==2||id==3){ val[sel]=Math.Max(Min[sel],Math.Min(Max[sel],val[sel]+(id==2?-5:5))); preset=-1; Changed(); } else if(id==4) Visible=!Visible; else if(id==5) SetPreset((preset+1)%Presets.Length); }
@@ -80,7 +80,7 @@ public class TunerForm : Form {
   float[] Factors(){ var f=new float[4]; for(int i=0;i<4;i++) f[i]=val[i]/100f; return f; }
   void Changed(){ Show2(); if(tuner!=null && !busy) tuner.Apply(Factors()); try{ File.WriteAllText(save,string.Join(",",val)); }catch{} }
   void Show2(){ loading=true; for(int i=0;i<4;i++){ bar[i].Value=val[i]; num[i].Text=val[i]+"%"; nam[i].Text=(i==sel?"> ":"   ")+Names[i]; nam[i].ForeColor=i==sel?Color.FromArgb(255,190,80):Color.White; } loading=false; win.Text="Borderless: "+(frameless?"on":"off"); state.Text=(preset>=0?"Preset: "+Presets[preset]:"Preset: custom")+"   |   "+msg; }
-  void Tick(){ if(busy) return; try{ var ps=Process.GetProcessesByName("shift2u"); int now=ps.Length==1?ps[0].Id:0; if(now!=0 && frameless){ IntPtr w=ps[0].MainWindowHandle; if(w!=IntPtr.Zero) Borderless.Fill(w,Screen.FromHandle(w).Bounds); } foreach(var p in ps) p.Dispose();
+  void Tick(){ if(busy) return; try{ var ps=Process.GetProcessesByName("shift2u"); int now=ps.Length==1?ps[0].Id:0; if(follow){ if(ps.Length>0){ seen=true; gone=0; } else if(++gone>(seen?5:120)){ Close(); return; } } if(now!=0){ IntPtr w=ps[0].MainWindowHandle; if(w!=IntPtr.Zero) Borderless.Fill(w,Screen.FromHandle(w).Bounds); } foreach(var p in ps) p.Dispose();
       if(now!=pid){ if(tuner!=null) tuner.Dispose(); tuner=null; pid=now; }
       if(now==0){ msg=ps.Length>1?"More than one copy of the game is running":"Waiting for the game"; Show2(); return; }
       if(tuner==null) tuner=new CamTuner(now,cams);

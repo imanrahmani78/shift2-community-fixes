@@ -1,5 +1,6 @@
-﻿# Live camera tuning window for a running SHIFT 2. Changes the running game only, never a game file.
-param([string]$Game = 'C:\Program Files (x86)\Electronic Arts\SHIFT 2 UNLEASHED', [switch]$LoadOnly)
+﻿# -Play starts the game borderless, keeps the window hidden until F9, and closes with the game.
+# Live camera tuning window for a running SHIFT 2. Changes the running game only, never a game file.
+param([string]$Game = 'C:\Program Files (x86)\Electronic Arts\SHIFT 2 UNLEASHED', [switch]$Play, [switch]$LoadOnly)
 $ErrorActionPreference = 'Stop'
 Add-Type -ReferencedAssemblies System.Drawing -Path "$PSScriptRoot\src\Bff.cs"
 Add-Type -ReferencedAssemblies System.Drawing, System.Windows.Forms -Path "$PSScriptRoot\src\Tuner.cs"
@@ -19,4 +20,10 @@ $cams = foreach ($n in 'HelmetCam', 'CockpitCam') {
 if ($LoadOnly) { return $cams }
 [void][Native.Dpi]::SetProcessDPIAware(); [Windows.Forms.Application]::EnableVisualStyles()
 $dir = "$PSScriptRoot\work"; [void](New-Item -ItemType Directory -Force $dir)
-[Windows.Forms.Application]::Run((New-Object TunerForm ([CamBase[]]$cams), "$dir\tuner.txt", (Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'SHIFT 2 UNLEASHED\graphicsconfig.xml')))
+$display = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'SHIFT 2 UNLEASHED\graphicsconfig.xml'
+if ($Play -and !(Get-Process shift2u -ErrorAction SilentlyContinue)) {
+    # Only the first time, so the game's own Windowed option stays in charge afterwards
+    if ((Test-Path -LiteralPath $display) -and !(Test-Path -LiteralPath "$dir\graphicsconfig.before.xml")) { [Borderless]::Set($display, "$dir\graphicsconfig.before.xml", $true) }
+    Start-Process -FilePath "$Game\shift2u.exe" -WorkingDirectory $Game
+}
+[Windows.Forms.Application]::Run((New-Object TunerForm ([CamBase[]]$cams), "$dir\tuner.txt", $display, ([bool]$Play)))
