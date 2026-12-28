@@ -14,7 +14,7 @@ $cams = foreach ($n in 'HelmetCam', 'CockpitCam') {
     $s = $t.Substring($from, $t.IndexOf('</data>', $from) - $from)
     function Get-Prop([string]$p, [int]$count) { $m = [regex]::Matches($s, "<prop name=`"$p`" data=`"([^`"]*)`""); if ($m.Count -ne 1) { throw "Expected one $p in $n" }
         $v = [single[]]@($m[0].Groups[1].Value -split ';' | ForEach-Object { [single]::Parse($_, $inv) }); if ($v.Count -ne $count) { throw "Unexpected $p in $n" }; , $v }
-    $c = New-Object CamBase; $c.Name = $n; $c.Head = Get-Prop HeadPhysicsScale 3; $c.Fov = (Get-Prop FOV 1)[0]; $c.FovMax = (Get-Prop FOVMax 1)[0]
+    $c = New-Object CamBase; $c.Name = $n; $c.Pos = Get-Prop PosOffset 3; $c.Ori = Get-Prop OriOffset 3; $c.Head = Get-Prop HeadPhysicsScale 3; $c.Fov = (Get-Prop FOV 1)[0]; $c.FovMax = (Get-Prop FOVMax 1)[0]
     $c.ImpactPos = Get-Prop ImpactShakePositionalExtents 3; $c.ImpactOri = Get-Prop ImpactShakeOrientationalExtents 3
     $c.SpeedPos = Get-Prop SpeedShakePositionalExtents 3; $c.SpeedOri = Get-Prop SpeedShakeOrientationalExtents 3; $c }
 if ($LoadOnly) { return $cams }
@@ -26,4 +26,6 @@ if ($Play -and !(Get-Process shift2u -ErrorAction SilentlyContinue)) {
     if ((Test-Path -LiteralPath $display) -and !(Test-Path -LiteralPath "$dir\graphicsconfig.before.xml")) { [Borderless]::Set($display, "$dir\graphicsconfig.before.xml", $true) }
     Start-Process -FilePath "$Game\shift2u.exe" -WorkingDirectory $Game
 }
+# One tuner at a time: a second copy could not use the keys. Checked after the game is started, so Play.bat still starts it.
+$first = $false; $lock = New-Object Threading.Mutex $true, 'Local\Shift2FixTuner', ([ref]$first); if (!$first) { return }
 [Windows.Forms.Application]::Run((New-Object TunerForm ([CamBase[]]$cams), "$dir\tuner.txt", $display, ([bool]$Play)))

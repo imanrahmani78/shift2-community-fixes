@@ -63,7 +63,7 @@ Needs Windows PowerShell 5.1, which Windows 10 and 11 include. Nothing else is d
 ## Borderless and live tuning
 
 Double-click `Play.bat` to start the game in borderless fullscreen with the camera tuner ready in the background. The tuner stays hidden
-until you press F9 and closes with the game. It changes the helmet and cockpit cameras while you drive: head movement, crash shake, speed
+until you press F9 and closes with the game. It changes the helmet and cockpit cameras while you drive: helmet frame, seat position, view tilt, head movement, crash shake, speed
 shake and field of view, with presets.
 
 | Key | Action |
