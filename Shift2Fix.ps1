@@ -65,10 +65,19 @@ function Edit-Settings([string]$t, $rules) {
         $g = $m[0].Groups[1]; $t = $t.Remove($from + $g.Index, $g.Length).Insert($from + $g.Index, $rules[$k]) }
     $t
 }
+# Digital displays are drawn into a small picture that is then stretched on screen; this makes that picture larger
+function Edit-HudSize([string]$t, [int]$times) {
+    [regex]::Replace($t, '(<GUI file="[^"]+" width=")(\d+)(" height=")(\d+)"', { param($m) $m.Groups[1].Value + ($times * [int]$m.Groups[2].Value) + $m.Groups[3].Value + ($times * [int]$m.Groups[4].Value) + '"' })
+}
 function Edit-CarDetail([string]$t) {
     [regex]::Replace($t, '<ENTRY\b[^>]*>', { param($e) $v = $e.Value; $min = if ($v -match 'substring=') { $fix.CarDetail } else { $fix.CarDetailOther }
         foreach ($k in 'LODA','LODB','LODC') { $v = [regex]::Replace($v, "($k=`")([\d.]+)", { param($m) $m.Groups[1].Value + ([Math]::Max([double]::Parse($m.Groups[2].Value, $inv), $min[$k])).ToString('0.0', $inv) }) }
         $v })
+}
+# A picture made by ai\Upscale.ps1, if there is one for exactly this original and size
+function Get-AiPicture([byte[]]$dds, [int]$times) {
+    $sha = [Security.Cryptography.SHA1]::Create(); $id = ([BitConverter]::ToString($sha.ComputeHash($dds)) -replace '-', '').ToLower(); $sha.Dispose()
+    $f = "$PSScriptRoot\work\ai\up\${id}_x$times.png"; if (Test-Path -LiteralPath $f) { $f }
 }
 function Build-Part($p) {
     if ($p -eq 'controller') {
@@ -83,12 +92,12 @@ function Build-Part($p) {
     foreach ($pk in $fix.Textures[$p].Keys) {
         $rel = "Pakfiles\$pk"; $src = [IO.File]::ReadAllBytes((Get-Source $rel)); $es = [Bff]::List($src)
         $rep = New-Object 'Collections.Generic.Dictionary[int,byte[]]'
-        $lg = $fix.Larger[$pk]; $big = @{}; $used = 0
+        $lg = $fix.Larger[$pk]; $big = @{}; $used = 0; $smart = 0
         if ($lg) { $lb = [IO.File]::ReadAllBytes((Get-Source "Pakfiles\$($lg.From)")); foreach ($e in [Bff]::List($lb)) { $big[[IO.Path]::GetFileName($e.Name)] = $e } }
         foreach ($n in $fix.Textures[$p][$pk].Keys) {
             $scale, $sharp = $fix.Textures[$p][$pk][$n]
             $hit = @($es | Where-Object { if ($n -eq '*') { $_.Ext -eq 'dds' } else { $_.Name -like $n } })
-            if (!$hit -or ($n -ne '*' -and $hit.Count -ne 1)) { throw "$pk does not contain $n. Different game version?" }
+            if (!$hit -or (($n -notmatch '\*' -or $scale -eq 'contact') -and $hit.Count -ne 1)) { throw "$pk does not contain $n. Different game version?" }
             foreach ($e in $hit) {
                 $x = [Bff]::Get($src, $e); $made = $null; $l = $big[[IO.Path]::GetFileName($e.Name)]
                 if ($l) { $y = [Bff]::Get($lb, $l); $q = if ($lg.Whole) { 0, 0, [BitConverter]::ToInt32($y, 16), [BitConverter]::ToInt32($y, 12), 1 } else { [Larger]::Find($x, $y) }
@@ -99,10 +108,12 @@ function Build-Part($p) {
                     'settings'  { $a = $latin.GetString($x); $b = Edit-Settings $a $fix.Settings[$n]; [void][xml]$b.Substring($b.IndexOf('<')); , $latin.GetBytes($b) }
                     'contact'   { $a = $latin.GetString($x); $rx = '(?m)^(\s*FeelerFlags=)1(?=\s)'; if ([regex]::Matches($a, $rx).Count -ne 1) { throw "$pk : collision setting not as expected" }; , $latin.GetBytes([regex]::Replace($a, $rx, '${1}0')) }
                     'cardetail' { $a = $latin.GetString($x); $b = Edit-CarDetail $a; if ($a -ceq $b) { throw "No car distances found in $n" }; [void][xml]$b.Substring($b.IndexOf('<')); , $latin.GetBytes($b) }
+                    'hudsize'   { $b = Edit-HudSize $latin.GetString($x) $sharp; [void][xml]$b.Substring($b.IndexOf('<')); , $latin.GetBytes($b) }
                     'text'    { , [Prompts]::Text($x, $sharp) }
                     'widths'  { , [Prompts]::Widths($x, $sharp) }
-                    default   { , [Hd]::Make($x, $scale, $sharp) } } }
+                    default   { $ai = Get-AiPicture $x $scale; if ($ai) { $smart++; , [Hd]::FromPng($ai, $x, $scale) } else { , [Hd]::Make($x, $scale, $sharp) } } } }
                 $rep.Add($e.Index, $made) } }
+        if ($smart) { Say "[build] $pk : $smart pictures enlarged by the AI upscaler" }
         if ($lg) { Say "[build] $pk : $used of $($rep.Count) pictures taken from $($lg.From)" }
         if ($p -eq 'effects' -and $fix.Smoke.Pack -eq $pk) { foreach ($n in $fix.Smoke.Files) {
             $e = @($es | Where-Object Name -eq "effects\particles\systems\$n"); if ($e.Count -ne 1) { throw "$pk does not contain $n" }

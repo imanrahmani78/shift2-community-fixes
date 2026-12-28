@@ -9,7 +9,14 @@
             'gui\upgradeicons000.dds' = 2, 1.4;   'gui\series_logos000.dds' = 2, 1.6
             'gui\carrenders000.dds' = 2, 1.4;     'gui\carrenders001.dds' = 2, 1.4
         } }
-        hud = @{ 'IGPHASEHUD.bff' = @{
+        # Each car's own dials are in Dir\GUI.bff. 'hudsize' draws the digital displays and race panels at 3x their size.
+        hud = @{ 'Dir\GUI.bff' = @{
+            'gui\hud\*_gauges.dds' = 2, 1.8;      'gui\display_*.dds' = 2, 1.8;     'gui\font_display_*.dds' = 4, 1.8;   'gui\font_hud_display01_medium.dds' = 4, 1.8
+            'gui\hud_generic_01.dds' = 2, 1.8;    'gui\hud_nissan_r35_gt1.dds' = 2, 1.8; 'gui\hud_radical_sr3.dds' = 2, 1.8
+            'gui\hud\_*\hud_defaults.xml' = 'hudsize', 3 }
+        'IGPHASEHUD.bff' = @{
+            'gui\hud_*_gauges.dds' = 4, 1.8;      'gui\font_display_*.dds' = 4, 1.8
+            'gui\hud\hud_common.xml' = 'hudsize', 3; 'gui\hud\hud_defaults.xml' = 'hudsize', 3; 'gui\hud\_*\hud_defaults.xml' = 'hudsize', 3
             'gui\eac000.dds' = 4, 1.8;            'gui\hudsprites000.dds' = 4, 1.8
             'gui\font_block_gothic_16_distance.dds' = 'text', 1.5;     'gui\font_block_gothic_39_distance.dds' = 'text', 1.5
             'gui\font_block_gothic_16_distance.bfont' = 'widths', 1024; 'gui\font_block_gothic_39_distance.bfont' = 'widths', 1024

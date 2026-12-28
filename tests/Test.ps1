@@ -60,10 +60,11 @@ $cfg = Import-PowerShellDataFile "$root\fixes.psd1"
 Assert 'settings file loads' ($cfg.Textures.Count -eq 7 -and $cfg.Smoke.Files.Count -eq 6 -and $cfg.Controller.Count -eq 6)
 # Settings: only the named view changes; car distances are never lowered
 $ast = [Management.Automation.Language.Parser]::ParseFile("$root\Shift2Fix.ps1", [ref]$null, [ref]$null)
-$ast.FindAll({ param($a) $a -is [Management.Automation.Language.FunctionDefinitionAst] -and $a.Name -in 'Edit-Settings','Edit-CarDetail' }, $true) | ForEach-Object { . ([scriptblock]::Create($_.Extent.Text)) }
+$ast.FindAll({ param($a) $a -is [Management.Automation.Language.FunctionDefinitionAst] -and $a.Name -in 'Edit-Settings','Edit-CarDetail','Edit-HudSize' }, $true) | ForEach-Object { . ([scriptblock]::Create($_.Extent.Text)) }
 $inv = [Globalization.CultureInfo]::InvariantCulture; $fix = $cfg
 Assert 'only the named view changes' ((Edit-Settings '<v><view name="a"><range value="1" /></view><view name="b"><range value="1" /></view></v>' @{ 'b > range@value' = '9' }) -ceq '<v><view name="a"><range value="1" /></view><view name="b"><range value="9" /></view></v>')
 Assert 'only the named block changes' ((Edit-Settings '<d><prop name="Name" data="A" /><prop name="S" data="1" /></data><prop name="Name" data="B" /><prop name="S" data="1" /></data>' @{ 'B : S' = '9' }) -ceq '<d><prop name="Name" data="A" /><prop name="S" data="1" /></data><prop name="Name" data="B" /><prop name="S" data="9" /></data>')
+Assert 'digital displays drawn larger' ((Edit-HudSize '<Object width="5"><GUI file="a" width="256" height="128" replace="B" /></Object>' 3) -ceq '<Object width="5"><GUI file="a" width="768" height="384" replace="B" /></Object>')
 Assert 'contact list has no repeats' (@($cfg.Contact | Select-Object -Unique).Count -eq 42)
 Assert 'car distances only go up' ((Edit-CarDetail '<ENTRY substring="X" LODA="10.0" LODB="60.0" LODC="500.0" />') -ceq '<ENTRY substring="X" LODA="100.0" LODB="200.0" LODC="500.0" />')
 $icons = @($cfg.Buttons.Values) + @($cfg.BootButtons.Values) | ForEach-Object { "$root\assets\xbox\$(($_ -split '\|')[0]).png" }

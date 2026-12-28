@@ -4,7 +4,7 @@ Sharper menus and HUD, thicker tyre smoke and more responsive gamepad steering f
 *Shift 2 Unleashed* (2011).
 
 **This project contains no game files.** The tool reads your own installed copy, builds the improved files on your
-PC and keeps a backup of every original. Please don't upload the generated packs: they contain EA's artwork.
+PC and keeps a backup of every original. Please don't upload the generated packs or enlarged pictures: they contain EA's artwork.
 
 > Status: early. Played briefly on one PC (EA edition, 4K). Steam and disc editions are untested.
 
@@ -35,12 +35,27 @@ still uses the original packs, **not** on an unpacked one, where some of them ma
 | `prompts` | Xbox Series button icons instead of Xbox 360 ones, crisper text edges and corrected letter spacing. `menus`, `menuart`, `hud` and `view` hold copies of the same buttons and fonts, so install them together |
 | `view` | No blur near the car at speed, less blur in helmet view and after crashes. Head movement in helmet view cut by more than half. Reflections reach 400 m instead of 100 m; mirrors, reflections and wet roads show more detailed models. Also holds the in-race buttons and text |
 | `cars` | Detailed car models stay visible to 100 m instead of about 10 m, and wheels no longer disappear at about 60 m. Costs performance with many cars |
-| `hud` | HUD icons, start lights, telemetry and three gauge sets (generic, Nissan GT-R, VW Scirocco) enlarged 4x |
+| `hud` | HUD icons, start lights and telemetry enlarged 4x. Dials of all cars enlarged 2x or 4x, digital display fonts 4x, and digital displays drawn at three times the size inside the game |
 | `contact` | 42 cars use a collision setting that can make cars stick together on contact. They now use the same value as the other 81 |
 | `effects` | Tyre smoke: 1.5x particles, 1.4x emission rate, 1.3x life, 1.25x opacity. Sharper smoke, dust, spark and tarmac skid textures. The cockpit drift smoke settings are unchanged |
 | `controller` | "Custom" gamepad preset: steering dampening off, stick deadzone 32.5% to 10%, higher sensitivity, less steering reduction at speed |
 
-Enlarging uses a sharpened bicubic filter, not AI. Edges get cleaner, but it can't invent detail that was never there.
+By default, enlarging uses a sharpened bicubic filter. For smoother dials and pictures, use the optional AI step below.
+
+## Optional: AI pictures and real flags
+
+This enlarges the gauges, HUD and menu pictures from your own game with [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN), matched to the original colours.
+It also redraws the country flags from real ones, and puts the game's large track logos on most track badges. It needs Python 3.12 or newer, about 1 GB of disk space and no special graphics card.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File ai\Upscale.ps1 -Setup
+```
+
+```powershell
+powershell -ExecutionPolicy Bypass -File ai\Upscale.ps1
+```
+
+Then run `Install.bat`. The second command took roughly ten minutes on the PC it was made on. To go back to the filter, delete `work\ai\up` and install again.
 
 ## Use
 
@@ -58,7 +73,7 @@ To choose parts or point to the game folder:
 .\Shift2Fix.ps1 -Action Status -Game "D:\Games\SHIFT 2 UNLEASHED"
 ```
 
-Needs Windows PowerShell 5.1, which Windows 10 and 11 include. Nothing else is downloaded or installed.
+Needs Windows PowerShell 5.1, which Windows 10 and 11 include. Nothing else is downloaded or installed, unless you use the optional AI step.
 
 ## Borderless and live tuning
 
@@ -86,6 +101,7 @@ Camera tuning was confirmed in the game with the EA edition. Borderless and `Pla
 - Repairing or updating the game restores the original files. After a repair, just install again. Never delete `work` while the fixes are installed, or you lose the backups.
 - If your game uses packs replaced by another mod, the tool stops when it can't find what it expects.
 - Values are in `fixes.psd1`, so you can adjust the smoke or scaling and install again.
+- A second copy of the game folder is not a separate game: the game finds its files through the install path in the Windows registry, so it always loads the installed copy. Test changes there, with `Undo.bat` at hand.
 - Editing loose files under `vehicles\` has no effect while the original packs are present, because the game reads the packs.
 
 ## Contributing
@@ -101,5 +117,8 @@ format, and its changelog pointed to the collision setting. The code here is a s
 
 Button icons are based on [Xbox Series Button Icons and Controls](https://zacksly.itch.io) by Zacksly, licensed under
 [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). The tool tints and resizes them and adds a dark background.
+
+Flags in `assets/flags` are public domain, from [flagcdn.com](https://flagcdn.com). The optional AI step downloads the Real-ESRGAN general model (BSD 3-Clause) and uses
+[Spandrel](https://github.com/chaiNNer-org/spandrel) and PyTorch; none of them are included here.
 
 Not affiliated with or endorsed by Electronic Arts or Slightly Mad Studios. Trademarks belong to their owners.
