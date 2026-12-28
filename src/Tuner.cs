@@ -1,0 +1,90 @@
+using System; using System.Collections.Generic; using System.Diagnostics; using System.Drawing; using System.IO; using System.Runtime.InteropServices; using System.Text; using System.Threading; using System.Windows.Forms;
+// Live camera tuning. Changes values in the running game's memory only; no game file is touched.
+public class CamBase { public string Name; public float[] Head, ImpactPos, ImpactOri, SpeedPos, SpeedOri; public float Fov, FovMax; }
+public class CamTuner : IDisposable {
+  [StructLayout(LayoutKind.Sequential)] struct MBI { public IntPtr Base, AllocBase; public uint AllocProt, pad1; public IntPtr Size; public uint State, Protect, Type, pad2; }
+  [DllImport("kernel32", SetLastError=true)] static extern IntPtr OpenProcess(uint a, bool i, int pid);
+  [DllImport("kernel32")] static extern bool CloseHandle(IntPtr h);
+  [DllImport("kernel32")] static extern IntPtr VirtualQueryEx(IntPtr h, IntPtr a, out MBI m, IntPtr n);
+  [DllImport("kernel32")] static extern bool ReadProcessMemory(IntPtr h, IntPtr a, byte[] b, IntPtr n, out IntPtr got);
+  [DllImport("kernel32")] static extern bool WriteProcessMemory(IntPtr h, IntPtr a, byte[] b, IntPtr n, out IntPtr got);
+  IntPtr h; readonly CamBase[] cams; public readonly Dictionary<long,CamBase> Found=new Dictionary<long,CamBase>();
+  public CamTuner(int pid, CamBase[] c){ cams=c; h=OpenProcess(0x0438,false,pid); if(h==IntPtr.Zero) throw new Exception("Could not open the game (error "+Marshal.GetLastWin32Error()+")"); }
+  public void Dispose(){ if(h!=IntPtr.Zero) CloseHandle(h); h=IntPtr.Zero; }
+  byte[] Read(long a,int n){ var b=new byte[n]; IntPtr g; return ReadProcessMemory(h,(IntPtr)a,b,(IntPtr)n,out g) && (long)g==n ? b : null; }
+  static bool Near(float a,float b){ return Math.Abs(a-b)<=Math.Abs(b)*1e-4f; }
+  static bool Clip(byte[] d,int i){ return Near(BitConverter.ToSingle(d,i),0.1f) && Near(BitConverter.ToSingle(d,i+4),2500f) && Near(BitConverter.ToSingle(d,i+8),550f); }
+  // A block is only trusted if its view distances and its name both match. Neither is ever changed by this tool.
+  CamBase Check(long at){ var d=Read(at-80,192); if(d==null || !Clip(d,112)) return null; var s=Read(BitConverter.ToUInt32(d,0),32); if(s==null) return null;
+    int z=Array.IndexOf(s,(byte)0); if(z<1) return null; string n=Encoding.ASCII.GetString(s,0,z); foreach(var c in cams) if(c.Name==n) return c; return null; }
+  public int Scan(){ var f=new Dictionary<long,CamBase>(); long a=0x10000; MBI m; const int CH=4<<20;
+    while(a<0x100000000L && VirtualQueryEx(h,(IntPtr)a,out m,(IntPtr)Marshal.SizeOf(typeof(MBI)))!=IntPtr.Zero){ long b=(long)m.Base, sz=(long)m.Size; if(sz<=0) break;
+      if(m.State==0x1000 && (m.Protect&0x100)==0 && (m.Protect&0x44)!=0) for(long off=0;off<sz;off+=CH){ int n=(int)Math.Min(CH+16,sz-off); var d=Read(b+off,n); if(d==null) continue;
+        for(int i=0;i+12<=n && i<CH;i+=4) if(Clip(d,i)){ long at=b+off+i-32; var c=Check(at); if(c!=null) f[at]=c; } }
+      a=b+sz; }
+    lock(Found){ Found.Clear(); foreach(var k in f) Found[k.Key]=k.Value; } return f.Count; }
+  public bool Valid(){ lock(Found){ if(Found.Count==0) return false; foreach(var k in Found) if(Check(k.Key)!=k.Value) return false; return true; } }
+  static void Put(byte[] d,int o,float[] v,float s){ for(int i=0;i<v.Length;i++) Buffer.BlockCopy(BitConverter.GetBytes(v[i]*s),0,d,o+4*i,4); }
+  // v = head movement, crash shake, speed shake, field of view; 1 = as installed
+  public int Apply(float[] v){ int ok=0; lock(Found) foreach(var k in Found){ if(Check(k.Key)!=k.Value) continue; var c=k.Value; var x=Read(k.Key,96); if(x==null) continue; var y=(byte[])x.Clone();
+      Put(y,0,c.Head,v[0]); Put(y,16,new[]{c.Fov,c.FovMax},v[3]); Put(y,44,c.ImpactPos,v[1]); Put(y,56,c.ImpactOri,v[1]); Put(y,72,c.SpeedPos,v[2]); Put(y,84,c.SpeedOri,v[2]);
+      bool same=true; for(int i=0;i<96;i++) if(x[i]!=y[i]) same=false; IntPtr g; if(same || (WriteProcessMemory(h,(IntPtr)k.Key,y,(IntPtr)96,out g) && (long)g==96)) ok++; } return ok; }
+}
+// Borderless fullscreen: the game runs in its own windowed mode and the frame is taken off, so other windows can show on top.
+public static class Borderless {
+  [StructLayout(LayoutKind.Sequential)] struct RECT { public int L,T,R,B; }
+  [DllImport("user32", SetLastError=true)] static extern int GetWindowLong(IntPtr h,int i);
+  [DllImport("user32", SetLastError=true)] static extern int SetWindowLong(IntPtr h,int i,int v);
+  [DllImport("user32")] static extern bool SetWindowPos(IntPtr h,IntPtr after,int x,int y,int w,int ht,uint f);
+  [DllImport("user32")] static extern bool GetWindowRect(IntPtr h,out RECT r);
+  [DllImport("user32")] static extern bool IsIconic(IntPtr h);
+  const int Frame=0x00CF0000; // caption, resize border, system menu, minimise and maximise boxes
+  static readonly Encoding Raw=Encoding.GetEncoding(28591);
+  public static bool Fill(IntPtr h,Rectangle to){ if(h==IntPtr.Zero || IsIconic(h)) return false; int s=GetWindowLong(h,-16); if(s==0) return false; RECT r; GetWindowRect(h,out r);
+    if((s&0x00C00000)!=0x00C00000 && r.L==to.X && r.T==to.Y && r.R==to.Right && r.B==to.Bottom) return true;
+    SetWindowLong(h,-16,s&~Frame); SetWindowPos(h,new IntPtr(-2),to.X,to.Y,to.Width,to.Height,0x0030); GetWindowRect(h,out r); return r.L==to.X && r.T==to.Y && r.R==to.Right && r.B==to.Bottom; }
+  static System.Text.RegularExpressions.Match Setting(string t){ var m=System.Text.RegularExpressions.Regex.Matches(t,"<prop name=\"Windowed\" windowed=\"([01])\" />"); if(m.Count!=1) throw new Exception("Windowed setting not found"); return m[0]; }
+  public static bool IsOn(string file){ return File.Exists(file) && Setting(Raw.GetString(File.ReadAllBytes(file))).Groups[1].Value=="1"; }
+  // Changes one character in the game's own display settings and keeps a copy of the first version.
+  public static void Set(string file,string backup,bool on){ string t=Raw.GetString(File.ReadAllBytes(file)); var g=Setting(t).Groups[1]; if(!File.Exists(backup)) File.Copy(file,backup); File.WriteAllBytes(file,Raw.GetBytes(t.Remove(g.Index,1).Insert(g.Index,on?"1":"0"))); }
+}
+public class TunerForm : Form {
+  [DllImport("user32")] static extern bool RegisterHotKey(IntPtr h,int id,uint m,uint k);
+  [DllImport("user32")] static extern bool UnregisterHotKey(IntPtr h,int id);
+  public static readonly string[] Names={"Head movement","Crash shake","Speed shake","Field of view"};
+  public static readonly int[] Min={0,0,0,80}, Max={300,200,300,130};
+  public static readonly string[] Presets={"Current","Steady","Arcade","Simulation","Lively"};
+  public static readonly int[][] PresetValues={ new[]{100,100,100,100}, new[]{40,30,0,100}, new[]{70,60,150,110}, new[]{150,100,120,95}, new[]{250,100,100,100} };
+  readonly CamBase[] cams; readonly string save, display; bool frameless; readonly Button win=new Button(); readonly Label note=new Label(); readonly int[] val={100,100,100,100}; readonly TrackBar[] bar=new TrackBar[4]; readonly Label[] num=new Label[4], nam=new Label[4]; readonly Label state=new Label();
+  readonly System.Windows.Forms.Timer timer=new System.Windows.Forms.Timer(); CamTuner tuner; int pid, sel, preset; volatile bool busy; volatile string msg="Looking for the game..."; bool loading;
+  protected override CreateParams CreateParams { get { var p=base.CreateParams; p.ExStyle|=0x08000000|0x8; return p; } }
+  protected override bool ShowWithoutActivation { get { return true; } }
+  public TunerForm(CamBase[] c,string file,string displayFile){ cams=c; save=file; display=displayFile; try{ frameless=Borderless.IsOn(display); }catch{} Text="Shift 2 live tuning"; TopMost=true; FormBorderStyle=FormBorderStyle.FixedToolWindow; StartPosition=FormStartPosition.Manual; Location=new Point(40,40); BackColor=Color.FromArgb(24,26,30); ForeColor=Color.White; Font=new Font("Segoe UI",11f); AutoSize=true; AutoSizeMode=AutoSizeMode.GrowAndShrink; Padding=new Padding(10); Opacity=0.93;
+    var t=new TableLayoutPanel{AutoSize=true,ColumnCount=3,Dock=DockStyle.Fill}; int em=Font.Height;
+    for(int i=0;i<4;i++){ int n=i; nam[i]=new Label{AutoSize=true,Anchor=AnchorStyles.Left}; bar[i]=new TrackBar{Minimum=Min[i],Maximum=Max[i],Value=100,TickStyle=TickStyle.None,Width=em*13,LargeChange=10,SmallChange=5}; num[i]=new Label{AutoSize=true,Anchor=AnchorStyles.Right,MinimumSize=new Size(em*3,0),TextAlign=ContentAlignment.MiddleRight};
+      bar[i].ValueChanged+=delegate{ if(loading) return; sel=n; preset=-1; val[n]=bar[n].Value; Changed(); }; t.Controls.Add(nam[i],0,i); t.Controls.Add(bar[i],1,i); t.Controls.Add(num[i],2,i); }
+    var f=new FlowLayoutPanel{AutoSize=true,WrapContents=false}; for(int i=0;i<Presets.Length;i++){ int n=i; var b=new Button{Text=Presets[i],AutoSize=true,FlatStyle=FlatStyle.Flat}; b.Click+=delegate{ SetPreset(n); }; f.Controls.Add(b); } t.Controls.Add(f,0,4); t.SetColumnSpan(f,3);
+    state.AutoSize=true; state.ForeColor=Color.FromArgb(150,220,160); t.Controls.Add(state,0,5); t.SetColumnSpan(state,3);
+    var keys=new Label{AutoSize=true,ForeColor=Color.Silver,Text="F6 next setting   F7 less   F8 more   F9 hide/show   F10 next preset"}; t.Controls.Add(keys,0,6); t.SetColumnSpan(keys,3);
+    win.AutoSize=true; win.FlatStyle=FlatStyle.Flat; win.Click+=delegate{ ToggleBorderless(); }; note.AutoSize=true; note.Anchor=AnchorStyles.Left; note.ForeColor=Color.Silver; t.Controls.Add(win,0,7); t.Controls.Add(note,1,7); t.SetColumnSpan(note,2); note.Text="Shows this window over the game"; Controls.Add(t);
+    try{ if(File.Exists(save)){ var p=File.ReadAllText(save).Split(','); for(int i=0;i<4;i++) val[i]=Math.Max(Min[i],Math.Min(Max[i],int.Parse(p[i]))); preset=Array.FindIndex(PresetValues,delegate(int[] q){ for(int i=0;i<4;i++) if(q[i]!=val[i]) return false; return true; }); } }catch{ for(int i=0;i<4;i++) val[i]=100; preset=0; }
+    Show2(); timer.Interval=1000; timer.Tick+=delegate{ Tick(); }; }
+  protected override void OnShown(EventArgs e){ base.OnShown(e); string bad=""; for(int i=0;i<5;i++) if(!RegisterHotKey(Handle,i+1,i==1||i==2?0u:0x4000u,(uint)(0x75+i))) bad+=" F"+(6+i); if(bad!="") Text+=" (keys in use elsewhere:"+bad+")"; timer.Start(); }
+  protected override void OnFormClosed(FormClosedEventArgs e){ timer.Stop(); for(int i=1;i<=5;i++) UnregisterHotKey(Handle,i); if(tuner!=null && !busy) tuner.Dispose(); base.OnFormClosed(e); }
+  protected override void WndProc(ref Message m){ if(m.Msg==0x312) Key(m.WParam.ToInt32()); base.WndProc(ref m); }
+  public void Key(int id){ if(id==1){ sel=(sel+1)%4; Show2(); } else if(id==2||id==3){ val[sel]=Math.Max(Min[sel],Math.Min(Max[sel],val[sel]+(id==2?-5:5))); preset=-1; Changed(); } else if(id==4) Visible=!Visible; else if(id==5) SetPreset((preset+1)%Presets.Length); }
+  public void SetPreset(int n){ preset=n; Array.Copy(PresetValues[n],val,4); Changed(); }
+  public int[] Values { get { return (int[])val.Clone(); } }
+  void ToggleBorderless(){ var ps=Process.GetProcessesByName("shift2u"); foreach(var p in ps) p.Dispose(); if(ps.Length>0){ note.Text="Close the game first, then click again"; return; }
+    try{ Borderless.Set(display,Path.Combine(Path.GetDirectoryName(save),"graphicsconfig.before.xml"),!frameless); frameless=Borderless.IsOn(display); note.Text="Saved. Start the game with this window open"; }catch(Exception x){ note.Text=x.Message; } Show2(); }
+  float[] Factors(){ var f=new float[4]; for(int i=0;i<4;i++) f[i]=val[i]/100f; return f; }
+  void Changed(){ Show2(); if(tuner!=null && !busy) tuner.Apply(Factors()); try{ File.WriteAllText(save,string.Join(",",val)); }catch{} }
+  void Show2(){ loading=true; for(int i=0;i<4;i++){ bar[i].Value=val[i]; num[i].Text=val[i]+"%"; nam[i].Text=(i==sel?"> ":"   ")+Names[i]; nam[i].ForeColor=i==sel?Color.FromArgb(255,190,80):Color.White; } loading=false; win.Text="Borderless: "+(frameless?"on":"off"); state.Text=(preset>=0?"Preset: "+Presets[preset]:"Preset: custom")+"   |   "+msg; }
+  void Tick(){ if(busy) return; try{ var ps=Process.GetProcessesByName("shift2u"); int now=ps.Length==1?ps[0].Id:0; if(now!=0 && frameless){ IntPtr w=ps[0].MainWindowHandle; if(w!=IntPtr.Zero) Borderless.Fill(w,Screen.FromHandle(w).Bounds); } foreach(var p in ps) p.Dispose();
+      if(now!=pid){ if(tuner!=null) tuner.Dispose(); tuner=null; pid=now; }
+      if(now==0){ msg=ps.Length>1?"More than one copy of the game is running":"Waiting for the game"; Show2(); return; }
+      if(tuner==null) tuner=new CamTuner(now,cams);
+      if(tuner.Valid()){ int n=tuner.Apply(Factors()); msg="Live"+(n==tuner.Found.Count?"":" (some values could not be set)"); }
+      else { busy=true; msg="Finding the camera..."; var t=tuner; ThreadPool.QueueUserWorkItem(delegate{ try{ int n=t.Scan(); msg=n>0?"Live":"Camera not loaded yet"; if(n==0) Thread.Sleep(4000); }catch(Exception x){ msg=x.Message; } busy=false; }); }
+    }catch(Exception x){ msg=x.Message; } Show2(); }
+}

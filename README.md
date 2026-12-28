@@ -60,6 +60,23 @@ To choose parts or point to the game folder:
 
 Needs Windows PowerShell 5.1, which Windows 10 and 11 include. Nothing else is downloaded or installed.
 
+## Live tuning
+
+Double-click `Tuner.bat` to change the helmet and cockpit cameras while you drive: head movement, crash shake, speed shake and field of
+view, with presets. It works on the running game's memory and never changes game files, so restarting the game without it brings back the installed values.
+
+| Key | Action |
+|---|---|
+| F6 | Next setting |
+| F7 / F8 | Less / more |
+| F9 | Hide or show the window |
+| F10 | Next preset |
+
+Fullscreen hides other windows. **Borderless** (click it while the game is closed) switches the game to its own windowed mode in its
+`graphicsconfig.xml`, and the tuner then removes the frame and fills the screen. The first version of that file is kept in `work`.
+
+Camera tuning was confirmed in the game with the EA edition. Borderless has only been tested outside the game so far.
+
 ## Good to know
 
 - Repairing or updating the game restores the original files. After a repair, just install again. Never delete `work` while the fixes are installed, or you lose the backups.

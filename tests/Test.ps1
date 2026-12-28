@@ -68,4 +68,12 @@ Assert 'contact list has no repeats' (@($cfg.Contact | Select-Object -Unique).Co
 Assert 'car distances only go up' ((Edit-CarDetail '<ENTRY substring="X" LODA="10.0" LODB="60.0" LODC="500.0" />') -ceq '<ENTRY substring="X" LODA="100.0" LODB="200.0" LODC="500.0" />')
 $icons = @($cfg.Buttons.Values) + @($cfg.BootButtons.Values) | ForEach-Object { "$root\assets\xbox\$(($_ -split '\|')[0]).png" }
 Assert 'every button icon exists' (!($icons | Where-Object { !(Test-Path -LiteralPath $_) }))
+# Tuner: the display switch changes one character and can be put back
+Add-Type -ReferencedAssemblies System.Drawing, System.Windows.Forms -Path "$root\src\Tuner.cs"
+$tmp = Join-Path ([IO.Path]::GetTempPath()) "shift2fix-test-$PID"; [void](New-Item -ItemType Directory -Force $tmp); $gc = "$tmp\g.xml"; $line = '<prop name="Windowed" type="Fct" /><prop name="Windowed" windowed="0" />'
+[IO.File]::WriteAllText($gc, $line); [Borderless]::Set($gc, "$tmp\b.xml", $true)
+Assert 'borderless switch on' ([Borderless]::IsOn($gc) -and [IO.File]::ReadAllText($gc) -ceq $line.Replace('windowed="0"', 'windowed="1"') -and [IO.File]::ReadAllText("$tmp\b.xml") -ceq $line)
+[Borderless]::Set($gc, "$tmp\b.xml", $false); Assert 'borderless switch off' ([IO.File]::ReadAllText($gc) -ceq $line)
+Remove-Item "$tmp\g.xml", "$tmp\b.xml"; Remove-Item $tmp
+Assert 'presets stay in range' (!(@(foreach ($p in [TunerForm]::PresetValues) { for ($i = 0; $i -lt 4; $i++) { if ($p[$i] -lt [TunerForm]::Min[$i] -or $p[$i] -gt [TunerForm]::Max[$i]) { 1 } } }).Count))
 if ($script:bad) { "$($script:bad) failed"; exit 1 } else { 'All passed'; exit 0 }

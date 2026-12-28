@@ -1,0 +1,22 @@
+﻿# Live camera tuning window for a running SHIFT 2. Changes the running game only, never a game file.
+param([string]$Game = 'C:\Program Files (x86)\Electronic Arts\SHIFT 2 UNLEASHED', [switch]$LoadOnly)
+$ErrorActionPreference = 'Stop'
+Add-Type -ReferencedAssemblies System.Drawing -Path "$PSScriptRoot\src\Bff.cs"
+Add-Type -ReferencedAssemblies System.Drawing, System.Windows.Forms -Path "$PSScriptRoot\src\Tuner.cs"
+Add-Type -Namespace Native -Name Dpi -MemberDefinition '[DllImport("user32")] public static extern bool SetProcessDPIAware();'
+# 100% = what is installed, read from the game's own race pack
+$b = [IO.File]::ReadAllBytes("$Game\Pakfiles\IGPHASEACTIVATE.bff")
+$t = [Text.Encoding]::GetEncoding(28591).GetString([Bff]::Get($b, ([Bff]::List($b) | Where-Object Name -eq 'cameras\cameraconfig.xml' | Select-Object -First 1)))
+$inv = [Globalization.CultureInfo]::InvariantCulture
+$cams = foreach ($n in 'HelmetCam', 'CockpitCam') {
+    $from = $t.IndexOf("<prop name=`"Name`" data=`"$n`""); if ($from -lt 0) { throw "Camera not found: $n" }
+    $s = $t.Substring($from, $t.IndexOf('</data>', $from) - $from)
+    function Get-Prop([string]$p, [int]$count) { $m = [regex]::Matches($s, "<prop name=`"$p`" data=`"([^`"]*)`""); if ($m.Count -ne 1) { throw "Expected one $p in $n" }
+        $v = [single[]]@($m[0].Groups[1].Value -split ';' | ForEach-Object { [single]::Parse($_, $inv) }); if ($v.Count -ne $count) { throw "Unexpected $p in $n" }; , $v }
+    $c = New-Object CamBase; $c.Name = $n; $c.Head = Get-Prop HeadPhysicsScale 3; $c.Fov = (Get-Prop FOV 1)[0]; $c.FovMax = (Get-Prop FOVMax 1)[0]
+    $c.ImpactPos = Get-Prop ImpactShakePositionalExtents 3; $c.ImpactOri = Get-Prop ImpactShakeOrientationalExtents 3
+    $c.SpeedPos = Get-Prop SpeedShakePositionalExtents 3; $c.SpeedOri = Get-Prop SpeedShakeOrientationalExtents 3; $c }
+if ($LoadOnly) { return $cams }
+[void][Native.Dpi]::SetProcessDPIAware(); [Windows.Forms.Application]::EnableVisualStyles()
+$dir = "$PSScriptRoot\work"; [void](New-Item -ItemType Directory -Force $dir)
+[Windows.Forms.Application]::Run((New-Object TunerForm ([CamBase[]]$cams), "$dir\tuner.txt", (Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'SHIFT 2 UNLEASHED\graphicsconfig.xml')))
