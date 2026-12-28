@@ -16,6 +16,12 @@ physics, upgrades and AI. All credit for that patch goes to Kore and its contrib
 - [Download Patch 1.2 directly (.rar, 42 MB)](https://nfsmods.xyz/uploads/mods/4128/5abbe1-0C%20Need%20For%20Speed%20Shift%202%20Patch%201.2.rar)
 - [Mod page](https://nfsmods.xyz/mod/4128), for newer versions and its installation instructions
 
+To check that a copy is the same file this project was tested with:
+
+- Name: `5abbe1-0C Need For Speed Shift 2 Patch 1.2.rar`
+- Size: 44,504,832 bytes
+- SHA-256: `E8973E21A39422AB4AB253248A4896C11CE4B1ED2C606F9D43FE6F4EA0A16994`
+
 The patch is not included here, and none of the packs this tool changes come from it. Its page says it needs the
 [Unofficial Community Patch](https://github.com/ermo/s2u_ucp/wiki), which unpacks the game. These fixes were tested on a game that
 still uses the original packs, **not** on an unpacked one, where some of them may have no effect.
