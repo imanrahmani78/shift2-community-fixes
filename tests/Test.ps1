@@ -57,7 +57,13 @@ $sheet = New-Object byte[] (512 * 512 * 4); $sd = [Hd]::Save($sheet, 512, 512, $
 $px = [Dds]::Dec($sb, [ref]$w, [ref]$h); Assert 'button drawn in its own cell only' ($w -eq 1024 -and $px[(48 * 1024 + 96 + 48 - 20) * 4 + 3] -gt 200 -and $px[(48 * 1024 + 48) * 4 + 3] -eq 0)
 
 $cfg = Import-PowerShellDataFile "$root\fixes.psd1"
-Assert 'settings file loads' ($cfg.Textures.Count -eq 5 -and $cfg.Smoke.Files.Count -eq 6 -and $cfg.Controller.Count -eq 6)
+Assert 'settings file loads' ($cfg.Textures.Count -eq 7 -and $cfg.Smoke.Files.Count -eq 6 -and $cfg.Controller.Count -eq 6)
+# Settings: only the named view changes; car distances are never lowered
+$ast = [Management.Automation.Language.Parser]::ParseFile("$root\Shift2Fix.ps1", [ref]$null, [ref]$null)
+$ast.FindAll({ param($a) $a -is [Management.Automation.Language.FunctionDefinitionAst] -and $a.Name -in 'Edit-Settings','Edit-CarDetail' }, $true) | ForEach-Object { . ([scriptblock]::Create($_.Extent.Text)) }
+$inv = [Globalization.CultureInfo]::InvariantCulture; $fix = $cfg
+Assert 'only the named view changes' ((Edit-Settings '<v><view name="a"><range value="1" /></view><view name="b"><range value="1" /></view></v>' @{ 'b > range@value' = '9' }) -ceq '<v><view name="a"><range value="1" /></view><view name="b"><range value="9" /></view></v>')
+Assert 'car distances only go up' ((Edit-CarDetail '<ENTRY substring="X" LODA="10.0" LODB="60.0" LODC="500.0" />') -ceq '<ENTRY substring="X" LODA="100.0" LODB="200.0" LODC="500.0" />')
 $icons = @($cfg.Buttons.Values) + @($cfg.BootButtons.Values) | ForEach-Object { "$root\assets\xbox\$(($_ -split '\|')[0]).png" }
 Assert 'every button icon exists' (!($icons | Where-Object { !(Test-Path -LiteralPath $_) }))
 if ($script:bad) { "$($script:bad) failed"; exit 1 } else { 'All passed'; exit 0 }

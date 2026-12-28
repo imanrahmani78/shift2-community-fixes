@@ -1,12 +1,12 @@
 ﻿<#
 Shift 2 Unleashed community fixes. Builds improved files from YOUR copy of the game, then installs them.
   .\Shift2Fix.ps1 -Action Install                 build and install everything
-  .\Shift2Fix.ps1 -Action Install -Part hud       one part: menus, menuart, prompts, hud, effects or controller
+  .\Shift2Fix.ps1 -Action Install -Part hud       one part: menus, menuart, prompts, hud, view, cars, effects or controller
   .\Shift2Fix.ps1 -Action Undo                    put the original files back
   .\Shift2Fix.ps1 -Action Status                  show what is installed
 #>
 param([ValidateSet('Build','Install','Undo','Status')][string]$Action = 'Status',
-      [ValidateSet('menus','menuart','prompts','hud','effects','controller')][string[]]$Part = @('menus','menuart','prompts','hud','effects','controller'),
+      [ValidateSet('menus','menuart','prompts','hud','view','cars','effects','controller')][string[]]$Part = @('menus','menuart','prompts','hud','view','cars','effects','controller'),
       [string]$Game, [string]$Work = (Join-Path $PSScriptRoot 'work'), [switch]$Elevated)
 $ErrorActionPreference = 'Stop'
 $padRel = 'ControllerDefaults\PC\vehicleset_pc_custom_pad.xml'
@@ -50,6 +50,21 @@ function Edit-Smoke([string]$t) {
         [regex]::Replace($x, '(<COLOUR\s+Min="[\d.]+ [\d.]+ [\d.]+ )([\d.]+)("\s+Max="[\d.]+ [\d.]+ [\d.]+ )([\d.]+)"', { param($m)
             $m.Groups[1].Value + (& $num $m.Groups[2].Value $c.Opacity 1) + $m.Groups[3].Value + (& $num $m.Groups[4].Value $c.Opacity 1) + '"' }) })
 }
+# Changes single attribute values and leaves the rest of the file as it is
+function Edit-Settings([string]$t, $rules) {
+    foreach ($k in $rules.Keys) {
+        if ($k -notmatch '^(?:(\w+) > )?(\w+)@(\w+)$') { throw "Bad setting name: $k" }
+        $view, $el, $at = $Matches[1], $Matches[2], $Matches[3]; $from = 0; $to = $t.Length
+        if ($view) { $from = $t.IndexOf("<view name=`"$view`">"); if ($from -lt 0) { throw "View not found: $view" }; $to = $t.IndexOf('</view>', $from) }
+        $m = [regex]::Matches($t.Substring($from, $to - $from), "<$el\b[^>]*?\s$at=`"([^`"]*)`""); if ($m.Count -ne 1) { throw "Expected one setting: $k" }
+        $g = $m[0].Groups[1]; $t = $t.Remove($from + $g.Index, $g.Length).Insert($from + $g.Index, $rules[$k]) }
+    $t
+}
+function Edit-CarDetail([string]$t) {
+    [regex]::Replace($t, '<ENTRY\b[^>]*>', { param($e) $v = $e.Value; $min = if ($v -match 'substring=') { $fix.CarDetail } else { $fix.CarDetailOther }
+        foreach ($k in 'LODA','LODB','LODC') { $v = [regex]::Replace($v, "($k=`")([\d.]+)", { param($m) $m.Groups[1].Value + ([Math]::Max([double]::Parse($m.Groups[2].Value, $inv), $min[$k])).ToString('0.0', $inv) }) }
+        $v })
+}
 function Build-Part($p) {
     if ($p -eq 'controller') {
         $t = $latin.GetString([IO.File]::ReadAllBytes((Get-Source $padRel)))
@@ -76,6 +91,8 @@ function Build-Part($p) {
                 if (!$made) { $made = switch ($scale) {
                     'buttons' { , [Prompts]::Sheet($x, $sharp, "$PSScriptRoot\assets\xbox", $fix.Buttons) }
                     'bootbuttons' { , [Prompts]::Sheet($x, $sharp, "$PSScriptRoot\assets\xbox", ($fix.Buttons + $fix.BootButtons)) }
+                    'settings'  { $a = $latin.GetString($x); $b = Edit-Settings $a $fix.Settings[$n]; [void][xml]$b.Substring($b.IndexOf('<')); , $latin.GetBytes($b) }
+                    'cardetail' { $a = $latin.GetString($x); $b = Edit-CarDetail $a; if ($a -ceq $b) { throw "No car distances found in $n" }; [void][xml]$b.Substring($b.IndexOf('<')); , $latin.GetBytes($b) }
                     'text'    { , [Prompts]::Text($x, $sharp) }
                     'widths'  { , [Prompts]::Widths($x, $sharp) }
                     default   { , [Hd]::Make($x, $scale, $sharp) } } }
@@ -114,7 +131,7 @@ try {
             Write-Host ('{0,-11} {1,-60} {2}' -f $p, $f, $st) } }
         return
     }
-    if ($Action -ne 'Build' -and (Get-Process shift2u -ErrorAction SilentlyContinue)) { throw 'Shift 2 is running. Close it first.' }
+    if ($Action -ne 'Build' -and (Get-Process shift2u -ErrorAction SilentlyContinue | Where-Object { !$_.Path -or $_.Path -like "$([Management.Automation.WildcardPattern]::Escape($Game))\*" })) { throw 'Shift 2 is running. Close it first.' }
     if ($Action -ne 'Undo' -and !$Elevated) { foreach ($p in $Part) { Build-Part $p } }
     if ($Action -eq 'Build') { return }
     try { $t = "$Game\shift2_write_test.tmp"; [IO.File]::WriteAllText($t, 'x'); Remove-Item -LiteralPath $t }

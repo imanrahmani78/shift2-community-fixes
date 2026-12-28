@@ -25,10 +25,16 @@
         prompts = @{
             'BOOTFLOW.bff' = @{ 'gui\consolebuttons000.dds' = 'bootbuttons', 2; 'gui\font_block_gothic_16_distance.dds' = 'text', 1.5; 'gui\font_block_gothic_16_distance.bfont' = 'widths', 1024 }
             'MenuSetup.bff' = @{ 'gui\font_block_gothic_16_distance.bfont' = 'widths', 1024; 'gui\font_block_gothic_39_distance.bfont' = 'widths', 1024 }
-            'IGPHASEACTIVATE.bff' = @{ 'gui\consolebuttons000.dds' = 'buttons', 2
+        }
+        # Less blur, better reflections and mirrors. This pack also holds the in-race buttons and text.
+        view = @{ 'IGPHASEACTIVATE.bff' = @{
+                'cameras\speeddepthoffield.xml' = 'settings', 0; 'cameras\collisionblur.xml' = 'settings', 0; 'render\viewsettings.xml' = 'settings', 0
+                'gui\consolebuttons000.dds' = 'buttons', 2
                 'gui\font_block_gothic_16_distance.dds' = 'text', 1.5;      'gui\font_block_gothic_39_distance.dds' = 'text', 1.5
                 'gui\font_block_gothic_16_distance.bfont' = 'widths', 1024; 'gui\font_block_gothic_39_distance.bfont' = 'widths', 1024 }
         }
+        # Detailed car models stay visible further away
+        cars = @{ 'Vehicles\vehiclespersistent.bff' = @{ 'vehicles\cars.lod' = 'cardetail', 0 } }
         # '*' means every picture in the pack.
         # Do not add GUICAREERPOSTERS: enlarged 2x it freezes the game while loading (it stops after about 16 MB).
         menuart = @{
@@ -72,6 +78,31 @@
         '2,3' = 'Left Trigger|FFFFFF|0.8'; '0,4' = 'Right Trigger|FFFFFF|0.8'; '6,3' = 'Right Stick|FFFFFF|0.85'
         '9,2' = 'Left Stick Click|FFFFFF|0.85'; '7,3' = 'Right Stick Click|FFFFFF|0.85'
     }
+    # Single values: '[<view name> > ]element@attribute' = new value. Original value in the comment.
+    Settings = @{
+        'cameras\speeddepthoffield.xml' = @{
+            'MaxBlur@near_low' = '0.0'            # 0.75  blur near the car at speed
+            'MaxBlur@near_high' = '0.0'           # 1.0
+            'HelmetCam@MaxBlurNear' = '0.5'       # 2.0   helmet view, cockpit
+            'HelmetCam@MaxBlurFar' = '0.25'       # 1.0   helmet view, beyond the corner
+        }
+        'cameras\collisionblur.xml' = @{ 'Blur@maxblur' = '1.0' }   # 4.0
+        'render\viewsettings.xml' = @{
+            'outsideEnvmap > range@value' = '400.0'          # 100   reflections on your car: distance in metres
+            'outsideEnvmap > lod_scale@value' = '1.5'        # 3     lower = more detailed models
+            'outsideEnvmap > lod_offset@value' = '5.0'       # 20
+            'wetreflecttrack > lod_scale@value' = '1.0'      # 2     wet road
+            'wetreflecttrack > lod_offset@value' = '5.0'     # 20
+            'wetreflectcars > lod_scale@value' = '1.0'       # 2
+            'wetreflectcars > lod_offset@value' = '5.0'      # 20
+            'mirror > range@value' = '1000.0'                # 500
+            'mirror > lod_scale@value' = '1.5'               # 4
+            'mirror > lod_offset@value' = '5.0'              # 20
+        }
+    }
+    # Distances in metres where cars switch to simpler models (A, B) and where parts disappear (C). Never lowers an original value.
+    CarDetail = @{ LODA = 100; LODB = 200; LODC = 300 }      # original: about 10, 60 and 30-500
+    CarDetailOther = @{ LODA = 30; LODB = 60; LODC = 100 }   # small parts, original: 3, 14, 25
     # Tyre smoke. The cockpit version is left alone so smoke never blocks the view.
     Smoke = @{
         Pack = 'IGPHASEFX.bff'

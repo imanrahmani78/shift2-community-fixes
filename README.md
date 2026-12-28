@@ -6,7 +6,7 @@ Sharper menus and HUD, thicker tyre smoke and more responsive gamepad steering f
 **This project contains no game files.** The tool reads your own installed copy, builds the improved files on your
 PC and keeps a backup of every original. Please don't upload the generated packs: they contain EA's artwork.
 
-> Status: early. Played briefly on one PC (EA edition, 4K). Steam and disc editions are untested.
+> Status: early. Played briefly on one PC (EA edition, 4K). `view` and `cars` have not been tested in the game yet. Steam and disc editions are untested.
 
 ## What it changes
 
@@ -14,7 +14,9 @@ PC and keeps a backup of every original. Please don't upload the generated packs
 |---|---|
 | `menus` | Icons, new button prompts, flags enlarged 4x; upgrade pictures, car pictures and series logos 2x |
 | `menuart` | Track-select pictures and small manufacturer logos rebuilt from larger versions already in the game. Track and big manufacturer logos, badges, car, wheel and mode pictures enlarged 2x to 4x. Posters stay original: enlarged career posters freeze the game while loading |
-| `prompts` | Xbox Series button icons instead of Xbox 360 ones, crisper text edges and corrected letter spacing. `menus`, `menuart` and `hud` hold copies of the same buttons and fonts, so install all four together |
+| `prompts` | Xbox Series button icons instead of Xbox 360 ones, crisper text edges and corrected letter spacing. `menus`, `menuart`, `hud` and `view` hold copies of the same buttons and fonts, so install them together |
+| `view` | No blur near the car at speed, less blur in helmet view and after crashes. Reflections reach 400 m instead of 100 m; mirrors, reflections and wet roads show more detailed models. Also holds the in-race buttons and text |
+| `cars` | Detailed car models stay visible to 100 m instead of about 10 m, and wheels no longer disappear at about 60 m. Costs performance with many cars |
 | `hud` | HUD icons, start lights, telemetry and three gauge sets (generic, Nissan GT-R, VW Scirocco) enlarged 4x |
 | `effects` | Tyre smoke: 1.5x particles, 1.4x emission rate, 1.3x life, 1.25x opacity. Sharper smoke, dust, spark and tarmac skid textures. The cockpit drift smoke settings are unchanged |
 | `controller` | "Custom" gamepad preset: steering dampening off, stick deadzone 32.5% to 10%, higher sensitivity, less steering reduction at speed |
