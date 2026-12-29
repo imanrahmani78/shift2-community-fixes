@@ -189,6 +189,12 @@
         Files = 'tyresmokeai.psx', 'tyresmokedrift.psx', 'tyresmokedriftlocal.psx', 'tyresmokeplayer.psx', 'tyresmokeracelocal.psx', 'tyresmokewheelarch.psx'
         MaxParticles = 1.5; EmitRate = 1.4; Life = 1.3; Opacity = 1.25
     }
-    # Gamepad "Custom" preset
+    # Gamepad presets (Custom + all 4 Xbox defaults) and keyboard dampening fix
+    ControllerFiles = 'ControllerDefaults\PC\vehicleset_pc_custom_pad.xml',
+        'ControllerDefaults\PC\vehicleset_pc_xinput_default.xml',
+        'ControllerDefaults\PC\vehicleset_pc_xinput_analog.xml',
+        'ControllerDefaults\PC\vehicleset_pc_xinput_classic.xml',
+        'ControllerDefaults\PC\vehicleset_pc_xinput_drag.xml'
+    KeyboardFile = 'ControllerDefaults\PC\vehicleset_pc_mousekeyboard.xml'
     Controller = @{ DampeningEnabled = '0'; SpeedSensitiveSteering = '0.600000'; TurnDeadzone = '0.100000'; TurnSensitivity = '0.450000'; ThrottleDeadzone = '0.050000'; BrakeDeadzone = '0.050000' }
 }

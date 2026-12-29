@@ -198,6 +198,10 @@ try {
     Assert 'wave 2 settings present in fixes.psd1' ($cfg.Textures.prompts['BOOTFLOW.bff']['movies\nis_event.xml'][0] -eq 'skipvideo' -and $cfg.Textures.sound['BOOTUPAUDIO.bff'] -and $cfg.Textures.rivals['BOOTPSA.bff']['properties\reputation_scoring.xml'][0] -eq 'settings' -and $env6Ok)
     $fastText = [IO.File]::ReadAllText("$root\Fast.ps1")
     Assert 'Fast.ps1 enables 16x anisotropic filtering' ($fastText -match 'd3d9\.samplerAnisotropy\s*=\s*16')
+    Assert 'Fast.ps1 documents maxFrameRate cap' ($fastText -match 'd3d9\.maxFrameRate\s*=\s*120')
+    Assert 'all 5 gamepad presets and keyboard file configured' ($cfg.ControllerFiles.Count -eq 5 -and $cfg.KeyboardFile -like '*mousekeyboard.xml')
+    Assert 'Setup.ps1 checks PhysX Legacy' ([IO.File]::ReadAllText("$root\Setup.ps1") -match 'PhysXLoader\.dll')
+    Assert 'contributor guide and issue templates exist' ((Test-Path -LiteralPath "$root\CONTRIBUTING.md") -and (Test-Path -LiteralPath "$root\.github\ISSUE_TEMPLATE\bug_report.md") -and (Test-Path -LiteralPath "$root\.github\ISSUE_TEMPLATE\feature_request.md"))
 } finally {
     if (Test-Path -LiteralPath $dtmp) { Remove-Item -LiteralPath $dtmp -Recurse -Force }
 }

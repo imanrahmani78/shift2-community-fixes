@@ -67,7 +67,9 @@ function Start-Install {
     $get = @()
     if ($mode -ne 'Basic' -and !(Test-Path -LiteralPath "$work\ai\venv\Scripts\python.exe")) { if (!(Find-Python)) { $get += '- Python 3.13, a free program that runs the picture tool. It is installed for your Windows account only. Clicking Yes accepts its licence and the terms of the Windows package source (winget).' }; $get += '- The picture tool, from python.org''s package site and GitHub (about 1 GB on disk).' }
     if ($fast.Checked -and !(Test-Path -LiteralPath "$work\dxvk\dxvk-3.2.1.tar.gz")) { $get += '- DXVK, from GitHub (18 MB).' }
+    $physx = ((Test-Path -LiteralPath "${env:ProgramFiles(x86)}\NVIDIA Corporation\PhysX\Common\PhysXLoader.dll") -or (Test-Path -LiteralPath "$env:SystemRoot\SysWOW64\PhysXLoader.dll")) -and [bool](Get-ChildItem -LiteralPath "${env:ProgramFiles(x86)}\NVIDIA Corporation\PhysX\Engine" -Directory -Filter 'v2.8*' -ErrorAction SilentlyContinue)
     $text = "This changes files in your game folder and keeps a copy of every original.`n`n"; if ($get) { $text += "It downloads:`n$($get -join "`n")`n`n" }
+    if (!$physx) { $text += "Note: NVIDIA PhysX Legacy (2.8) was not found. If Career mode crashes on Windows 10/11, install NVIDIA PhysX Legacy System Software from nvidia.com.`n`n" }
     $text += "Near the end, Windows asks for permission. Click Yes there. Keep the PC on and do not start the game until it is finished.`n`nStart now?"; if ((Show-Message $text YesNo Question) -ne 'Yes') { return }
     $o = @($(if ($colour.Checked) { 'colour' }), $(if ($sound.Checked) { 'sound' }), $(if ($rivals.Checked) { 'rivals' }), $(if ($driving.Checked) { 'driving' }) | Where-Object { $_ }); if (!$o) { $o = @('none') }
     Start-Work install "& $(Get-Quoted "$PSScriptRoot\Setup.ps1") -Mode $mode -Yes -Options $($o -join ',') -Game $(Get-Quoted $Game)$(if ($fast.Checked) { ' -Fast' })$(if ($icon.Checked) { ' -Shortcut' })" }
@@ -80,8 +82,7 @@ $timer.Add_Tick({
     $lines = Read-Log
     if ($script:job.HasExited) { $timer.Stop(); $code = $script:job.ExitCode; $what = $script:kind; $script:job = $null; $script:kind = ''
         if ($what -eq 'stopped') { Update-Window 'Stopped. Click Install to continue where it left off.' }
-        elseif ($code -eq 0) { Update-Window $(if ($what -eq 'undo') { 'Done. Your game is back to how it was.' } else { "Finished. Click Play to start the game.
-Using a gamepad? In the game's controller menu, pick another preset once and then pick Custom." }) }
+        elseif ($code -eq 0) { Update-Window $(if ($what -eq 'undo') { 'Done. Your game is back to how it was.' } else { "Finished. Click Play to start the game." }) }
         else { $why = $lines | Where-Object { $_ -match '^\[FAILED\]' } | Select-Object -Last 1; if (!$why) { $why = $lines | Select-Object -Last 1 }; Update-Window "It did not finish. $($why -replace '^\[FAILED\]\s*')`nYou can click the button again to continue. Details shows the full report." }
         return }
     $p = Read-Progress $lines; if ($script:kind -eq 'undo') { $state.Text = 'Putting your original files back...'; return }

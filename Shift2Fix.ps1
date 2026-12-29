@@ -12,7 +12,6 @@ param([ValidateSet('Build','Install','Undo','Status')][string]$Action = 'Status'
       [string]$Game, [string]$Work = (Join-Path $PSScriptRoot 'work'), [switch]$All, [switch]$Elevated,
       [ValidateSet('none','colour','sound','rivals','carfixes','driving')][string[]]$Then)   # used by Setup: exactly these extra options are on afterwards
 $ErrorActionPreference = 'Stop'
-$padRel = 'ControllerDefaults\PC\vehicleset_pc_custom_pad.xml'
 $latin = [Text.Encoding]::GetEncoding(28591); $inv = [Globalization.CultureInfo]::InvariantCulture
 $fix = Import-PowerShellDataFile (Join-Path $PSScriptRoot 'fixes.psd1')
 $fix.Textures.contact = @{}; foreach ($c in $fix.Contact) { $fix.Textures.contact["Vehicles\$c.bff"] = @{ 'vehicles\physics\chassis\*.cdf' = 'contact', 0 } }
@@ -46,7 +45,7 @@ function Write-Bytes($f, [byte[]]$b) { New-Item -ItemType Directory (Split-Path 
 . "$PSScriptRoot\src\Find-Game.ps1"
 # Files each part changes. A pack that is indexed in a .toc file changes that file too.
 function Get-Files($p) {
-    if ($p -eq 'controller') { return $padRel }
+    if ($p -eq 'controller') { return @($fix.ControllerFiles) + @($fix.KeyboardFile) }
     $f = @($fix.Textures[$p].Keys | ForEach-Object { "Pakfiles\$_" }); if ($fix.Index[$p]) { $f += "TOCFiles\$($fix.Index[$p])" }; $f
 }
 # The file as it would be without the other car option, which is replaced when this one is installed
@@ -140,11 +139,18 @@ function Get-AiSurface([byte[]]$dds) {
 }
 function Build-Part($p) {
     if ($p -eq 'controller') {
-        $t = $latin.GetString([IO.File]::ReadAllBytes((Get-Source $padRel)))
-        foreach ($k in $fix.Controller.Keys) {
-            $rx = "(\s$k=`")[\d.]+`""; if ([regex]::Matches($t, $rx).Count -ne 1) { throw "Controller file: expected one $k setting" }
-            $t = [regex]::Replace($t, $rx, "`${1}$($fix.Controller[$k])`"") }
-        Write-Bytes "$new\$padRel" $latin.GetBytes($t); Say "[build] controller"; return
+        foreach ($rel in $fix.ControllerFiles) {
+            $t = $latin.GetString([IO.File]::ReadAllBytes((Get-Source $rel)))
+            foreach ($k in $fix.Controller.Keys) {
+                $rx = "(\s$k=`")[\d.]+`""; if ([regex]::Matches($t, $rx).Count -ne 1) { throw "$rel : expected one $k setting" }
+                $t = [regex]::Replace($t, $rx, "`${1}$($fix.Controller[$k])`"") }
+            [void][xml]$t; Write-Bytes "$new\$rel" $latin.GetBytes($t)
+        }
+        $krel = $fix.KeyboardFile; $kt = $latin.GetString([IO.File]::ReadAllBytes((Get-Source $krel)))
+        $krx = '(\sDampeningEnabled=")[\d.]+"'; if ([regex]::Matches($kt, $krx).Count -ne 1) { throw "$krel : expected one DampeningEnabled setting" }
+        $kt = [regex]::Replace($kt, $krx, "`${1}$($fix.Controller.DampeningEnabled)`"")
+        [void][xml]$kt; Write-Bytes "$new\$krel" $latin.GetBytes($kt)
+        Say "[build] controller (5 gamepad presets + keyboard)"; return
     }
     if (-not ('Bff' -as [type])) { Add-Type -ReferencedAssemblies System.Drawing -Path "$PSScriptRoot\src\Bff.cs", "$PSScriptRoot\src\Upscale.cs", "$PSScriptRoot\src\Match.cs", "$PSScriptRoot\src\Prompts.cs" }
     $tocs = @{}; $changed = @{}   # several packs can share one .toc, so collect the changes
