@@ -7,7 +7,12 @@ Sharper menus and HUD, thicker tyre smoke and more responsive gamepad steering f
 
 ## Install in 4 steps
 
-You need Windows 10 or 11 and Shift 2 Unleashed installed. No typing and no technical knowledge needed.
+**Prerequisites (read first):**
+- Your own installed copy of *Shift 2 Unleashed* on Windows 10 or 11 (keeping the original `.bff` packs — not unpacked).
+- **Prerequisite base mod:** [NFS Shift 2 "Patch 1.2" by Kore](https://nfsmods.xyz/mod/4128) — this project was built and tested on top of Patch 1.2 (not bundled here; see [Base: NFS Shift 2 "Patch 1.2" by Kore](#base-nfs-shift-2-patch-12-by-kore) below for the direct download and SHA-256 check).
+- **Windows 10/11 stability:** **NVIDIA PhysX Legacy (2.8)** if Career mode crashes (`Setup.ps1 -Check` checks for it automatically).
+
+No typing and no technical knowledge needed:
 
 1. **[Download the ZIP](https://github.com/imanrahmani78/shift2-community-fixes/archive/refs/heads/main.zip).**
 2. **Right-click the ZIP and choose "Extract All".** Pick a place where it can stay, such as Documents. It keeps your original game files, so don't delete it later.
